@@ -106,3 +106,45 @@ describe('EventsPanel', () => {
     expect(getFeedback()[0].message).toMatch(/deleted/i);
   });
 });
+
+describe('EventsPanel reorder handles', () => {
+  const twoEvents = [
+    { name: 'first', type: 'string', hasArgument: false },
+    { name: 'second', type: 'string', hasArgument: false },
+  ];
+
+  it('shows an enabled drag handle per user action', () => {
+    useHostAPIStore.setState({ events: twoEvents });
+    render(<EventsPanel isVisible={true} onClose={noop} />);
+
+    const handles = screen.getAllByRole('button', { name: 'Reorder user action' });
+    expect(handles).toHaveLength(2);
+    handles.forEach(h => expect(h).not.toBeDisabled());
+  });
+
+  it('disables the handle when there is only one user action', () => {
+    useHostAPIStore.setState({ events: [twoEvents[0]] });
+    render(<EventsPanel isVisible={true} onClose={noop} />);
+
+    expect(screen.getByRole('button', { name: 'Reorder user action' })).toBeDisabled();
+  });
+
+  it('disables the handles while a new user action is being added', () => {
+    useHostAPIStore.setState({ events: twoEvents });
+    render(<EventsPanel isVisible={true} onClose={noop} />);
+
+    fireEvent.click(screen.getByText('Add user action'));
+
+    screen.getAllByRole('button', { name: 'Reorder user action' }).forEach(h => expect(h).toBeDisabled());
+  });
+
+  it('keeps rows aligned with their data after a delete followed by an edit', () => {
+    useHostAPIStore.setState({ events: [...twoEvents, { name: 'third', type: 'string', hasArgument: false }] });
+    render(<EventsPanel isVisible={true} onClose={noop} />);
+
+    fireEvent.click(screen.getAllByTitle('Delete')[0]);
+    fireEvent.change(screen.getByDisplayValue('third'), { target: { value: 'third!' } });
+
+    expect(useHostAPIStore.getState().events.map(e => e.name)).toEqual(['second', 'third!']);
+  });
+});

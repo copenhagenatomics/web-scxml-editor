@@ -1,14 +1,75 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { Eye, EyeOff, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, GripVertical, Trash2 } from 'lucide-react';
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { v4 as uuidv4 } from 'uuid';
 import { useHostAPIStore } from '@/stores/host-api-store';
 import type { EventEntry } from '@/types/host-api';
 import { SearchableSelect } from './searchable-select';
 import { EVENT_FALLBACK_VALUE } from '@/lib/utils/common-utils';
+import { reorderByDragEvent } from '@/lib/utils/reorder-by-drag-event';
 import { Panel, inputClass, FormActions, FooterAddButton, PanelEmptyState } from '@/components/ui/primitives';
 
 const UNITS = ['V', 'A', 'l/min', '% rh', 'g/m3', 'Hz', 'rpm', 'Vdc', 'Vac', 'ppm', 'Ohm', 'bar', 'mbar', '°C', 's', 'g/day', 'on/off', 'state'];
+
+interface SortableEventRowProps {
+  id: string;
+  disabled: boolean;
+  children: React.ReactNode;
+  /** Rendered beside the drag handle; the rest of `children` goes below. */
+  header: React.ReactNode;
+}
+
+// The drag handle is the only drag source, so the row's text inputs keep
+// normal click/selection behavior.
+function SortableEventRow({ id, disabled, header, children }: SortableEventRowProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled });
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    position: 'relative',
+    zIndex: isDragging ? 10 : undefined,
+  };
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={style}
+      className={`px-3 py-2 hover:bg-muted group ${isDragging ? 'bg-muted shadow-md' : ''}`}
+    >
+      <div className='flex items-center gap-2'>
+        <button
+          type='button'
+          aria-label='Reorder user action'
+          data-row-id={id}
+          title={disabled ? undefined : 'Drag to reorder'}
+          disabled={disabled}
+          {...attributes}
+          {...listeners}
+          className={`flex-shrink-0 -ml-1 ${
+            disabled
+              ? 'text-dimmed opacity-30 cursor-not-allowed'
+              : 'text-dimmed hover:text-default cursor-grab active:cursor-grabbing'
+          }`}
+        >
+          <GripVertical className='h-3 w-3' />
+        </button>
+        {header}
+      </div>
+      {children}
+    </li>
+  );
+}
 
 interface EventsPanelProps {
   isVisible: boolean;
@@ -27,19 +88,40 @@ export function EventsPanel({ isVisible, onClose }: EventsPanelProps) {
   const [newMax, setNewMax] = useState('');
   const [newUnit, setNewUnit] = useState('');
   const [newHidden, setNewHidden] = useState(false);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+
+  // Events have no stable id (names are editable and may be blank mid-edit),
+  // so rows get client-only ids kept parallel to `events`. Index-as-id makes
+  // dnd-kit snap the dropped row back before the reorder repaints. When the
+  // host replaces the list with a different length, the ids are regenerated
+  // (React's "adjust state while rendering" pattern).
+  const [rowIds, setRowIds] = useState<string[]>(() => events.map(() => uuidv4()));
+  if (rowIds.length !== events.length) setRowIds(events.map(() => uuidv4()));
+  const ids = rowIds.length === events.length ? rowIds : events.map((_, i) => `pending-${i}`);
 
   const update = (index: number, patch: Partial<EventEntry>) =>
     setEvents(events.map((e, i) => i === index ? { ...e, ...patch } : e));
 
   const handleDelete = (index: number) => {
+    setRowIds(ids.filter((_, i) => i !== index));
     setEvents(events.filter((_, i) => i !== index));
     showFeedback('User action deleted.', 'info');
+  };
+
+  const handleDragEnd = (dragEvent: DragEndEvent) => {
+    const pairs = events.map((entry, i) => ({ entry, id: ids[i] }));
+    const reordered = reorderByDragEvent(pairs, p => p.id, dragEvent.active.id, dragEvent.over?.id);
+    if (reordered === pairs) return;
+    setRowIds(reordered.map(p => p.id));
+    setEvents(reordered.map(p => p.entry));
+    showFeedback('User actions reordered.', 'info');
   };
 
   const handleConfirmAdd = () => {
     const trimmed = newName.trim();
     if (!trimmed) return;
     const hasArgument = isAdding === 'arg';
+    setRowIds([...ids, uuidv4()]);
     setEvents([...events, {
       name: trimmed,
       type: EVENT_FALLBACK_VALUE,
@@ -107,10 +189,15 @@ export function EventsPanel({ isVisible, onClose }: EventsPanelProps) {
           <p>User actions with an argument add a value input next to the button.</p>
         </PanelEmptyState>
       ) : (
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <ul className='divide-y divide-[var(--ui-border)]'>
           {events.map((event, index) => (
-            <li key={index} className='px-3 py-2 hover:bg-muted group'>
-              <div className='flex items-center gap-2'>
+            <SortableEventRow
+              key={ids[index]}
+              id={ids[index]}
+              disabled={!!isAdding || events.length < 2}
+              header={<>
                 <input
                   type='text'
                   value={event.name}
@@ -138,9 +225,10 @@ export function EventsPanel({ isVisible, onClose }: EventsPanelProps) {
                 >
                   <Trash2 className='h-3 w-3' />
                 </button>
-              </div>
+              </>}
+            >
               {event.hasArgument && (
-                <div className='flex items-start gap-1.5 mt-1.5'>
+                <div className='flex items-start gap-1.5 mt-1.5 pl-4'>
                   <div className='flex-1 min-w-0'>
                     <label className='text-[10px] text-muted block mb-0.5'>Default</label>
                     <input
@@ -194,12 +282,13 @@ export function EventsPanel({ isVisible, onClose }: EventsPanelProps) {
                   </div>
                 </div>
               )}
-            </li>
+            </SortableEventRow>
           ))}
 
           {isAdding && (
             <li className='px-3 py-2 bg-primary-muted'>
               <div className='flex items-center gap-2'>
+                <span aria-hidden className='flex-shrink-0 w-3 -ml-1' />
                 <input
                   autoFocus
                   type='text'
@@ -223,7 +312,7 @@ export function EventsPanel({ isVisible, onClose }: EventsPanelProps) {
                 </button>
               </div>
               {isAdding === 'arg' && (
-                <div className='flex items-start gap-1.5 mt-1.5'>
+                <div className='flex items-start gap-1.5 mt-1.5 pl-4'>
                   <div className='flex-1 min-w-0'>
                     <label className='text-[10px] text-muted block mb-0.5'>Default</label>
                     <input
@@ -277,6 +366,8 @@ export function EventsPanel({ isVisible, onClose }: EventsPanelProps) {
             </li>
           )}
         </ul>
+        </SortableContext>
+        </DndContext>
       )}
     </Panel>
   );
