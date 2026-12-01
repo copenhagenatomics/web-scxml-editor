@@ -404,6 +404,15 @@ describe('delayexpr references', () => {
     expect(extractUnresolvedChannelRefs(timerXml('delayms'), ['delayms'])).toEqual([]);
   });
 
+  it('extractUnresolvedChannelRefs ignores JS built-ins and their members', () => {
+    expect(extractUnresolvedChannelRefs(timerXml('this_time_target + Math.floor(250) * 1000'), [])).toEqual([]);
+    expect(extractUnresolvedChannelRefs(timerXml('parseInt(delaySec) * 1000'), [])).toEqual(['delaySec']);
+  });
+
+  it('extractUnresolvedChannelRefs ignores property names and string contents', () => {
+    expect(extractUnresolvedChannelRefs(timerXml("sensor.value + 'abc'"), [])).toEqual(['sensor']);
+  });
+
   it('extractMainPrefixedExpressionRefs finds a main_ variable in a delayexpr', () => {
     expect(extractMainPrefixedExpressionRefs(timerXml('main_delay'))).toEqual(['main_delay']);
   });

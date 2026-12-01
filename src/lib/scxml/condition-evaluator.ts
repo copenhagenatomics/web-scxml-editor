@@ -15,6 +15,16 @@ export interface ParsedCondition {
   isComplex: boolean;
 }
 
+/** JS keywords and built-in globals that can appear in an expression but are never variables. */
+const RESERVED_IDENTIFIERS = new Set([
+  'true', 'false', 'null', 'undefined', 'NaN', 'Infinity',
+  'if', 'else', 'return', 'function', 'this', 'void', 'delete',
+  'var', 'let', 'const', 'new',
+  'typeof', 'instanceof', 'in',
+  'Math', 'Number', 'String', 'Boolean', 'Array', 'Object', 'JSON', 'Date',
+  'parseInt', 'parseFloat', 'isNaN', 'isFinite',
+]);
+
 export class ConditionEvaluator {
   /**
    * Decode HTML entities commonly used in SCXML
@@ -38,26 +48,22 @@ export class ConditionEvaluator {
    * Extract variable names from a condition
    */
   static extractVariables(condition: string): string[] {
-    const decoded = this.decodeHtmlEntities(condition);
+    // Blank out string literals so words inside them aren't mistaken for variables
+    const decoded = this.decodeHtmlEntities(condition)
+      .replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g, m => ' '.repeat(m.length));
     const variables = new Set<string>();
 
     // Match variable names (alphanumeric + underscore, not starting with number)
-    // Exclude keywords and operators
     const variablePattern = /\b([a-zA-Z_][a-zA-Z0-9_]*)\b/g;
-    const keywords = new Set([
-      'true', 'false', 'null', 'undefined',
-      'if', 'else', 'return', 'function',
-      'var', 'let', 'const', 'new',
-      'typeof', 'instanceof', 'in'
-    ]);
 
     let match;
     while ((match = variablePattern.exec(decoded)) !== null) {
       const varName = match[1];
-      // Filter out keywords and numeric literals
-      if (!keywords.has(varName) && isNaN(Number(varName))) {
-        variables.add(varName);
-      }
+      if (RESERVED_IDENTIFIERS.has(varName) || !isNaN(Number(varName))) continue;
+      // A name after "." is a property (Math.floor -> floor), not a free variable; "...x" spread still is
+      const before = decoded.slice(0, match.index).trimEnd();
+      if (before.endsWith('.') && !before.endsWith('...')) continue;
+      variables.add(varName);
     }
 
     return Array.from(variables);
