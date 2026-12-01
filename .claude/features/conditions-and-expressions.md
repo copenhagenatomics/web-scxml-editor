@@ -21,7 +21,7 @@ No dedicated "conditions" UI beyond what's described in `transitions-editing.md`
 | Method | Actually used in production? | Where |
 |---|---|---|
 | `decodeHtmlEntities` | Yes (internally, called by other methods below) | — |
-| `extractVariables` | **Yes** | `src/lib/utils/datamodel-extractor.ts` (scanning `cond` expressions for referenced identifiers — feeds unresolved-channel-ref detection and `main_`-prefix warnings) |
+| `extractVariables` | **Yes** | `src/lib/utils/datamodel-extractor.ts`: scans every expression attribute (`cond`, `expr`, `location`, `namelist`, `targetexpr`, `srcexpr`, `delayexpr`) for the identifiers it references. Feeds unresolved-channel-ref detection (Channel Mapping panel and its unmapped-channel warning), `main_`-prefix warnings, and `conf_` field reference lookup. |
 | `parseCondition` | **Yes** | `src/lib/converters/converter-modules/edge-conversion.ts` (presumably to extract/inspect condition structure while building edge data) |
 | `evaluateCondition` | **No confirmed call site found** — this is a real `Function`-constructor-based sandboxed evaluator (`new Function(...contextKeys, 'return ' + decoded)`) but nothing in `src/` outside the class file itself and its test invokes it |
 | `formatCondition` | No confirmed call site |
@@ -63,15 +63,20 @@ No dedicated "condition syntax" validator exists — `SCXMLValidator` does not p
 
 ## Tests
 
-No dedicated test file for `condition-evaluator.ts` was found in this pass — notably, even the seemingly-important `evaluateCondition` sandboxed-execution method has no test coverage, consistent with it not being wired into any live feature.
+No dedicated test file for `condition-evaluator.ts` was found in this pass — notably, even the seemingly-important `evaluateCondition` sandboxed-execution method has no test coverage, consistent with it not being wired into any live feature. `extractVariables` is covered only indirectly, through the `extractUnresolvedChannelRefs` tests in `src/lib/utils/datamodel-extractor.test.ts` (the `delayexpr references` block covers built-ins, member names and string contents).
 
 ## Known limitations
 
 - **No condition syntax validation** — malformed `cond` expressions are not caught until they fail at runtime on the actual hardware/generator.
 - Roughly two-thirds of `ConditionEvaluator`'s public API (`evaluateCondition`, `formatCondition`, `getConditionSummary`, `usesVariable`, `createTestContext`) is dead code from the current UI's perspective — a real "test this condition against sample values" feature appears to have been planned or removed, and this evaluator is its only remaining trace.
-- `extractVariables`'s regex-based identifier extraction (`\b([a-zA-Z_][a-zA-Z0-9_]*)\b`) does not understand string literals — a string literal containing what looks like an identifier (e.g. `cond="status === 'Pressure'"`) would incorrectly extract `Pressure` as a variable reference.
+- `extractVariables` is still regex-based (`\b([a-zA-Z_][a-zA-Z0-9_]*)\b`), not a real parser. It handles the cases listed under Important edge cases, but anything subtler (template literals, regex literals, object-literal keys like `{ a: 1 }`) can still produce a spurious "variable".
 
 ## Important edge cases
+
+- `extractVariables` skips three kinds of identifier that are not free variables (commit `b276a9d`). Before that fix, each one surfaced as a bogus unresolved channel reference in the Channel Mapping panel, e.g. `Math` and `floor` from `after Math.floor(x) s`.
+  - **Reserved words and JS built-ins**: the `RESERVED_IDENTIFIERS` set in `condition-evaluator.ts` (`true`/`false`/`null`, keywords, `NaN`/`Infinity`, `Math`, `Number`, `JSON`, `Date`, `parseInt`, `parseFloat`, `isNaN`, `isFinite`, …). A name missing from that set, such as `console` or `window`, is still reported.
+  - **Member names after `.`**: in `sensor.value` only `sensor` counts. A spread `...x` still counts `x`.
+  - **Text inside `'…'`/`"…"` string literals**: the literal is blanked out before scanning, so `status === 'Pressure'` yields only `status`.
 
 - `evaluateCondition`'s use of the `Function` constructor is documented in its own comment as "better security than eval" — this is true in the narrow sense that `Function`-constructed code doesn't have closure access to the surrounding scope the way `eval` would, but it is still full arbitrary-code execution over whatever `context` values are passed in; if this method is ever wired into a live feature (e.g. a future "test condition" UI), treat it as executing untrusted-ish user input and scope its `context` carefully.
 
