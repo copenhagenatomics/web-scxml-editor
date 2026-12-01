@@ -49,7 +49,7 @@ A plain transition is `<transition event="..." cond="..." target="..."/>`. `type
 
 - **Cross-hierarchy rule**: source and target must share the same parent (error) — see `.claude/project/scxml-rules.md`.
 - **Transition-slot conflicts**: both `event` and `cond` set on one transition is always an error; more than one transition in the same slot to the same target+type is an error with a slot-specific message (e.g. "Only one timer-based transition is allowed from 'A' to 'B'.").
-- Event-name syntax: `^[a-zA-Z_][a-zA-Z0-9_\-\. ]*(\.\*)?$`, warning severity. **Comma, not space, is the multi-event separator** — a space-containing string is treated as one event name (confirmed by `transition-validator.test.ts`).
+- Event-name syntax: `^[a-zA-Z_][a-zA-Z0-9_\-\. /\\]*(\.\*)?$`, warning severity. **Comma, not space, is the multi-event separator** — a space-containing string is treated as one event name (confirmed by `transition-validator.test.ts`). `/` and `\` are allowed (Dec 2026, user request): User Action names like `Exit SW/HW eStop` are raised as-is and the user confirmed such a button fires its transition in the operate page, so the old warning was a false positive.
 - Target must resolve to a real state id (error, with Levenshtein-based "did you mean" suggestion).
 
 ## Related features
@@ -77,6 +77,7 @@ A plain transition is `<transition event="..." cond="..." target="..."/>`. `type
 ## Important edge cases
 
 - A comma-merged multi-event transition (`event="a,b,c"`) containing a synthesized timer token must have that token resolved back to "after X" display *per token*, not for the whole string — `resolveTimeEventDisplay`/`findTimeEventToken` handle this, and `renameTimeEventTokensInEventList` must only rewrite the matching token on rename, leaving the others untouched.
+- The event-name warning only checks `<transition event>` values. User Action names (`events-user-actions-panel.md`) are never validated, so a name the transition check would flag can still be created in that panel without any error.
 - Both `event` and `cond` empty (a fully eventless/unconditional transition, the `'always'` slot) is legal SCXML (an automatic/always-taken transition) — don't conflate this with the `'invalid-both'` slot (both set), which is always an error.
 
 ## Things that must NOT be changed
