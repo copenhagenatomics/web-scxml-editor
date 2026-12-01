@@ -38,6 +38,18 @@ describe('validateTransitionSemantics event name validation', () => {
     expect(errors[0].message).toContain('1bad');
   });
 
+  it.each(['Exit SW/HW eStop', 'Exit SW \\ HW eStop', 'Exit SW\\HW eStop'])(
+    'accepts forward and back slashes in an event name (%s)',
+    (event) => {
+      const scxml: SCXMLElement = {
+        state: [{ '@_id': 'A', transition: { '@_event': event, '@_target': 'A' } }],
+      } as any;
+      const errors: ValidationError[] = [];
+      validateTransitionSemantics(scxml, new Set(['A']), errors);
+      expect(errors).toEqual([]);
+    }
+  );
+
   it('accepts wildcard tokens inside a comma-separated list', () => {
     const scxml: SCXMLElement = {
       state: [{ '@_id': 'A', transition: { '@_event': '*, foo.*', '@_target': 'A' } }],
