@@ -114,7 +114,7 @@ Use this table to route a task to the correct doc(s) **before** reading source c
 | embedding, iframe, LoopControl, `window.ScxmlEditorAPI`, host integration | [host-api-embedding.md](features/host-api-embedding.md) |
 | autosave, draft, restore unsaved changes, "Leave page?" prompt, `isDirty`, `markSaved`, data loss on navigation | [draft-autosave.md](features/draft-autosave.md) |
 | config value, `conf_`, IO.Conf, per-deployment setting | [config-panel.md](features/config-panel.md) |
-| channel, channel mapping, unresolved reference, `this_` | [channel-mapping-panel.md](features/channel-mapping-panel.md) |
+| channel, channel mapping, unresolved reference, `this_`, "isn't mapped to a channel" warning, `validateChannelMappings`, bogus channel ref (`Math`, `floor`) | [channel-mapping-panel.md](features/channel-mapping-panel.md) |
 | user action, operator button, Events panel, hidden action, EventEntry | [events-user-actions-panel.md](features/events-user-actions-panel.md), [hidden-actions.md](features/hidden-actions.md) |
 | GitHub, push, pull, OAuth, Device Flow, device code, relay server | [github-integration.md](features/github-integration.md) |
 | `main_` prefix, portability warning | [scxml-validation.md](features/scxml-validation.md), [project/terminology.md](project/terminology.md) |
