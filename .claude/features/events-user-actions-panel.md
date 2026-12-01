@@ -9,6 +9,7 @@ Let a user define operator-facing UI buttons — surfaced in a separate LoopCont
 - "Add user action" creates a simple named button; "Add user action with argument" additionally exposes default value, min, max, and unit fields next to the button in the operate page.
 - Renaming, changing default/min/max/unit, or toggling visibility all show a confirmation toast ("User action renamed.", "Default value updated.", etc.) on blur, but only if the value actually changed (tracked via `onFocus` snapshot vs. `onBlur` comparison).
 - The eye/eye-off icon toggles whether the resulting button is **hidden from operators** — this does not remove the event definition, only its visibility in the separate operate UI.
+- User actions can be reordered by dragging the grip handle at the left of each row. The array order in `useHostAPIStore.events` is the order the host reads back via `getEvents()`, so this sets the button order in the operate page. A drop shows "User actions reordered.". Handles are disabled while a new user action is being added, and when there is only one.
 - Units are chosen from a fixed physical-unit list: V, A, l/min, % rh, g/m3, Hz, rpm, Vdc, Vac, ppm, Ohm, bar, mbar, °C, s, g/day, on/off, state.
 
 ## UI behavior
@@ -21,6 +22,7 @@ Let a user define operator-facing UI buttons — surfaced in a separate LoopCont
 - Data model: `EventEntry { name, type, hasArgument, defaultValue?, min?, max?, unit?, hidden? }` (`src/types/host-api.ts`). **`type` is currently always set to `EVENT_FALLBACK_VALUE`** (`common-utils.ts`) when created via this panel — the field exists in the type but this panel provides no UI to actually set a meaningful type value.
 - Stored entirely in `useHostAPIStore.events`, **not in the SCXML document** — same host-side-metadata pattern as Channel Mapping (see that feature doc), distinct from Config Panel's SCXML-persisted `conf_` fields.
 - Every field edit calls `setEvents(events.map(...))` directly (full-array replace via `.map`) — there's no per-field Command or SCXML mutation involved anywhere in this panel.
+- Drag reorder uses the same dnd-kit + `reorderByDragEvent` pattern as the State Actions panel. `EventEntry` has no stable id (names are editable and can be duplicated), so the panel keeps a client-only `rowIds` array parallel to `events`. Add, delete and reorder update both arrays together; if the host replaces `events` with a list of a different length, the ids are regenerated during render. Don't switch to index or name as the sortable id: index ids make the dropped row snap back, and name ids change on every keystroke, which remounts the row and drops input focus.
 - `getEvents()`/`setEvents()` on the Host API bridge are the host-facing read/write surface; `setEvents` (both from the host push path and internally) backfills `type ?? EVENT_FALLBACK_VALUE` defensively for any incoming entry missing it.
 
 ## Relevant components
@@ -54,7 +56,7 @@ None — `SCXMLValidator` never touches this data, and this panel has no cross-c
 
 ## Tests
 
-`src/components/ui/events-panel.test.tsx` (RTL component test).
+`src/components/ui/events-panel.test.tsx` (RTL component test). `src/components/ui/events-panel.reorder.test.tsx` mocks `DndContext` to capture `onDragEnd`, because jsdom has no layout and can't simulate a real pointer drag.
 
 ## Known limitations
 

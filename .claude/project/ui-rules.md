@@ -45,7 +45,7 @@ Only one hierarchy level is shown on the canvas at any time — clicking into a 
 - Config Panel only lists `conf_`-prefixed datamodel fields; empty state explicitly instructs the user to add the `conf_` prefix, not "add a config value" via a generic button first.
 - Channel Mapping Panel's "unresolved refs" section is derived automatically from expression scanning; it also supports manually adding an arbitrary ref → channel mapping via "Add mapping" for the case where nothing in the SCXML currently references it yet.
 - Deleting a config field checks usage first (`getConfigFieldUsage`) and **refuses** the delete with an explanatory toast if the field is still referenced anywhere — this is enforced, not just a warning.
-- Events ("User Actions") panel: "hidden" toggles between an eye/eye-off icon and controls whether the resulting operator button appears in LoopControl's separate operate page — hiding an event does not remove it from the SCXML, only from operator visibility.
+- Events ("User Actions") panel: "hidden" toggles between an eye/eye-off icon and controls whether the resulting operator button appears in LoopControl's separate operate page — hiding an event does not remove it from the SCXML, only from operator visibility. Rows can be reordered with a drag handle (disabled while adding), and that order is the operate-page button order.
 
 ## Keyboard shortcuts (confirmed, not aspirational)
 
