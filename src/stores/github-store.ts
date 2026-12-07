@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { GithubRepoSummary, GithubBranchSummary } from '@/lib/github/types';
 
 export interface GithubLinkedRepo {
   owner: string;
@@ -20,6 +21,41 @@ export interface GithubDeviceCode {
   verificationUri: string;
 }
 
+/**
+ * The in-progress repo/branch/path picker of the GitHub panel (connected but
+ * not yet linked). Lives in the store rather than component state because
+ * the code and visual tabs each mount their own GithubPanel - switching tabs
+ * remounts it, and local state would throw away the user's selection.
+ * Transient: not persisted, and reset on sign-out and once a link is made.
+ * Also acts as the cache for the repo/branch lists, so a tab switch doesn't
+ * re-request them (the panel's refresh button re-fetches on demand).
+ */
+export interface GithubLinkDraft {
+  repos: GithubRepoSummary[];
+  hasInstallation: boolean | null; // null = not checked yet
+  selectedFullName: string;
+  branches: GithubBranchSummary[];
+  branchesFor: string; // fullName of the repo `branches` was fetched for; '' = none
+  selectedBranch: string;
+  path: string;
+  pathChecking: boolean;
+  pathNote: 'exists' | 'create' | null;
+  lastKnownSha: string | null; // sha found by the path existence check
+}
+
+export const initialLinkDraft: GithubLinkDraft = {
+  repos: [],
+  hasInstallation: null,
+  selectedFullName: '',
+  branches: [],
+  branchesFor: '',
+  selectedBranch: '',
+  path: '',
+  pathChecking: false,
+  pathNote: null,
+  lastKnownSha: null,
+};
+
 interface GithubState {
   accessToken: string | null;
   // The next three are null for a non-expiring token (e.g. a GitHub App
@@ -34,6 +70,7 @@ interface GithubState {
   isSyncing: boolean;      // true while a push or pull is in flight
   error: string | null;
   deviceCode: GithubDeviceCode | null; // set once a device code has been requested; shown to the user to complete sign-in
+  linkDraft: GithubLinkDraft;
 }
 
 interface GithubActions {
@@ -58,6 +95,8 @@ interface GithubActions {
   setSyncing: (v: boolean) => void;
   setError: (message: string | null) => void;
   setDeviceCode: (deviceCode: GithubDeviceCode | null) => void;
+  updateLinkDraft: (patch: Partial<GithubLinkDraft>) => void;
+  resetLinkDraft: () => void;
 }
 
 const initialState: GithubState = {
@@ -71,6 +110,7 @@ const initialState: GithubState = {
   isSyncing: false,
   error: null,
   deviceCode: null,
+  linkDraft: initialLinkDraft,
 };
 
 /** undefined (no expiry info) -> null; a number of seconds -> an absolute epoch-ms deadline. */
@@ -125,11 +165,14 @@ export const useGithubStore = create<GithubState & GithubActions>()(
           refreshTokenExpiresAt: null,
           user: null,
           linkedRepo: null,
+          linkDraft: initialLinkDraft,
         });
       },
 
+      // The picker draft has served its purpose once linked; Disconnect
+      // starts from a fresh picker.
       setLinkedRepo: (repo: GithubLinkedRepo) => {
-        set({ linkedRepo: repo });
+        set({ linkedRepo: repo, linkDraft: initialLinkDraft });
       },
 
       // Updates linkedRepo.lastKnownSha after a successful push or pull.
@@ -160,6 +203,14 @@ export const useGithubStore = create<GithubState & GithubActions>()(
 
       setDeviceCode: (deviceCode: GithubDeviceCode | null) => {
         set({ deviceCode });
+      },
+
+      updateLinkDraft: (patch: Partial<GithubLinkDraft>) => {
+        set({ linkDraft: { ...get().linkDraft, ...patch } });
+      },
+
+      resetLinkDraft: () => {
+        set({ linkDraft: initialLinkDraft });
       },
     }),
     {
