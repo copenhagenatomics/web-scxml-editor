@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { GithubPanel } from './github-panel';
-import { useGithubStore, type GithubUser, type GithubLinkedRepo } from '@/stores/github-store';
+import { useGithubStore, initialLinkDraft, type GithubUser, type GithubLinkedRepo } from '@/stores/github-store';
 import { useHostAPIStore } from '@/stores/host-api-store';
 import { useEditorStore } from '@/stores/editor-store';
 import { GithubApiError } from '@/lib/github/types';
@@ -56,6 +56,7 @@ function resetGithubStore() {
     isSyncing: false,
     error: null,
     deviceCode: null,
+    linkDraft: initialLinkDraft,
   });
   localStorage.removeItem('scxml-github-store');
 }
@@ -292,6 +293,137 @@ describe('GithubPanel', () => {
         path: 'flows/main.scxml',
         lastKnownSha: 'real-sha-999',
       });
+    });
+
+    it('keeps the repo/branch/path selection across a remount (code <-> visual tab switch)', async () => {
+      (listInstalledRepos as ReturnType<typeof vi.fn>).mockResolvedValue({
+        hasInstallation: true,
+        repos: [
+          { owner: 'octocat', name: 'hello-world', fullName: 'octocat/hello-world', defaultBranch: 'main', private: false },
+        ],
+      });
+      (listBranches as ReturnType<typeof vi.fn>).mockResolvedValue([{ name: 'main' }, { name: 'dev' }]);
+      (getFileContent as ReturnType<typeof vi.fn>).mockResolvedValue({ content: '<scxml/>', sha: 'file-sha-1' });
+
+      const first = render(<GithubPanel isVisible onClose={noop} />);
+      fireEvent.click(await screen.findByText('Select a repository…'));
+      fireEvent.click(await screen.findByText('octocat/hello-world'));
+      await screen.findByText('main');
+      fireEvent.click(screen.getByText('main'));
+      fireEvent.click(await screen.findByText('dev'));
+
+      const pathInput = screen.getByPlaceholderText('flows/main.scxml');
+      fireEvent.change(pathInput, { target: { value: 'flows/main.scxml' } });
+      fireEvent.blur(pathInput);
+      await screen.findByText(/existing file found/i);
+
+      const repoCalls = (listInstalledRepos as ReturnType<typeof vi.fn>).mock.calls.length;
+      const branchCalls = (listBranches as ReturnType<typeof vi.fn>).mock.calls.length;
+
+      // Each tab mounts its own panel - switching tabs unmounts one and mounts another.
+      first.unmount();
+      render(<GithubPanel isVisible onClose={noop} />);
+
+      expect(screen.getByText('octocat/hello-world')).toBeInTheDocument();
+      expect(screen.getByText('dev')).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('flows/main.scxml')).toHaveValue('flows/main.scxml');
+      expect(screen.getByText(/existing file found/i)).toBeInTheDocument();
+
+      // The remount is served from the store - no repo/branch re-requests.
+      await new Promise(r => setTimeout(r, 0));
+      expect(listInstalledRepos).toHaveBeenCalledTimes(repoCalls);
+      expect(listBranches).toHaveBeenCalledTimes(branchCalls);
+
+      fireEvent.click(screen.getByRole('button', { name: /^link$/i }));
+      expect(useGithubStore.getState().linkedRepo).toEqual({
+        owner: 'octocat',
+        repo: 'hello-world',
+        branch: 'dev',
+        path: 'flows/main.scxml',
+        lastKnownSha: 'file-sha-1',
+      });
+      // Draft is cleared once linked, so a later Disconnect starts fresh.
+      expect(useGithubStore.getState().linkDraft).toEqual(initialLinkDraft);
+    });
+
+    it('opening the Branch dropdown does not re-fetch; the refresh button picks up a newly created branch', async () => {
+      (listInstalledRepos as ReturnType<typeof vi.fn>).mockResolvedValue({
+        hasInstallation: true,
+        repos: [
+          { owner: 'octocat', name: 'hello-world', fullName: 'octocat/hello-world', defaultBranch: 'main', private: false },
+        ],
+      });
+      (listBranches as ReturnType<typeof vi.fn>).mockResolvedValue([{ name: 'main' }]);
+
+      render(<GithubPanel isVisible onClose={noop} />);
+      fireEvent.click(await screen.findByText('Select a repository…'));
+      fireEvent.click(await screen.findByText('octocat/hello-world'));
+      await screen.findByText('main');
+      expect(listBranches).toHaveBeenCalledTimes(1);
+
+      // Someone creates a branch on GitHub.
+      (listBranches as ReturnType<typeof vi.fn>).mockResolvedValue([{ name: 'main' }, { name: 'feature-x' }]);
+
+      // Opening the dropdown serves the cached list - no API call.
+      fireEvent.click(screen.getByText('main'));
+      await new Promise(r => setTimeout(r, 0));
+      expect(listBranches).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText('feature-x')).not.toBeInTheDocument();
+      fireEvent.keyDown(document, { key: 'Escape' });
+
+      // The refresh button loads the new branch.
+      fireEvent.click(screen.getByRole('button', { name: /refresh repositories and branches/i }));
+      await waitFor(() => expect(listBranches).toHaveBeenCalledTimes(2));
+      fireEvent.click(screen.getByText('main'));
+      expect(await screen.findByText('feature-x')).toBeInTheDocument();
+    });
+
+    it('the refresh button re-fetches repos and the selected repo\'s branches', async () => {
+      (listInstalledRepos as ReturnType<typeof vi.fn>).mockResolvedValue({
+        hasInstallation: true,
+        repos: [
+          { owner: 'octocat', name: 'hello-world', fullName: 'octocat/hello-world', defaultBranch: 'main', private: false },
+        ],
+      });
+      (listBranches as ReturnType<typeof vi.fn>).mockResolvedValue([{ name: 'main' }]);
+
+      render(<GithubPanel isVisible onClose={noop} />);
+      fireEvent.click(await screen.findByText('Select a repository…'));
+      fireEvent.click(await screen.findByText('octocat/hello-world'));
+      await screen.findByText('main');
+
+      fireEvent.click(screen.getByRole('button', { name: /refresh repositories and branches/i }));
+
+      await waitFor(() => expect(listInstalledRepos).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(listBranches).toHaveBeenCalledTimes(2));
+    });
+
+    it('refresh clears the selection when the selected repo is no longer accessible', async () => {
+      (listInstalledRepos as ReturnType<typeof vi.fn>).mockResolvedValue({
+        hasInstallation: true,
+        repos: [
+          { owner: 'octocat', name: 'hello-world', fullName: 'octocat/hello-world', defaultBranch: 'main', private: false },
+        ],
+      });
+      (listBranches as ReturnType<typeof vi.fn>).mockResolvedValue([{ name: 'main' }]);
+
+      render(<GithubPanel isVisible onClose={noop} />);
+      fireEvent.click(await screen.findByText('Select a repository…'));
+      fireEvent.click(await screen.findByText('octocat/hello-world'));
+      await screen.findByText('main');
+
+      (listInstalledRepos as ReturnType<typeof vi.fn>).mockResolvedValue({ hasInstallation: true, repos: [] });
+      fireEvent.click(screen.getByRole('button', { name: /refresh repositories and branches/i }));
+
+      expect(await screen.findByText('Select a repository…')).toBeInTheDocument();
+      expect(useGithubStore.getState().linkDraft.selectedFullName).toBe('');
+      expect(screen.queryByText('main')).not.toBeInTheDocument();
+    });
+
+    it('sign out clears the in-progress selection', () => {
+      useGithubStore.getState().updateLinkDraft({ selectedFullName: 'octocat/hello-world', path: 'x.scxml' });
+      useGithubStore.getState().clearAuth();
+      expect(useGithubStore.getState().linkDraft).toEqual(initialLinkDraft);
     });
 
     it('401 while loading repos clears auth and shows the reconnect message', async () => {
