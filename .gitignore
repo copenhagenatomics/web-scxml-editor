@@ -10,6 +10,8 @@ node_modules/
 # Next.js
 /.next/
 /out/
+# Written by next.config.ts on every build (version, variant), exported as /build-info.json
+/public/build-info.json
 
 # Production
 /build

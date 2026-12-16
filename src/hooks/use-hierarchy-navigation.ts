@@ -1,6 +1,7 @@
 import { useMemo, useEffect } from 'react';
 import { Node, Edge } from 'reactflow';
 import { useEditorStore } from '@/stores/editor-store';
+import { isReadOnlyBuild } from '@/lib/read-only';
 import { isNoteId } from '@/types/visual-metadata';
 
 interface UseHierarchyNavigationProps {
@@ -74,8 +75,13 @@ export function useHierarchyNavigation({
           isCompound: hasChildren,
           stateType:
             node.data.stateType || (hasChildren ? 'compound' : 'simple'),
-          // Add navigation handler for all states (even empty ones)
-          onNavigateInto: () => navigateIntoState(node.id),
+          // Navigation handler for all states (even empty ones, whose button reads
+          // "+ add children"). The read-only build has nothing to add, so only states
+          // with children are navigable there.
+          onNavigateInto:
+            hasChildren || !isReadOnlyBuild()
+              ? () => navigateIntoState(node.id)
+              : undefined,
         },
         // Update visual style for compound states
         style: {

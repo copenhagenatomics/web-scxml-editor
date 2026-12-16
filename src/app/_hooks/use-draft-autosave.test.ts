@@ -275,4 +275,36 @@ describe('useDraftAutosave', () => {
       expect(useEditorStore.getState().content).toBe(typed);
     });
   });
+
+  describe('disabled (read-only viewer build)', () => {
+    it('never writes a draft, even for content that differs from the baseline', () => {
+      renderHook(() => useDraftAutosave({ enabled: false }));
+      load(BASE);
+      edit(EDITED);
+      act(() => vi.advanceTimersByTime(DRAFT_SAVE_DEBOUNCE_MS));
+
+      expect(storedDraft()).toBeNull();
+    });
+
+    it('neither restores nor offers a stored draft, and leaves it in storage', async () => {
+      seedDraft();
+      const { result } = renderHook(() => useDraftAutosave({ enabled: false }));
+      load(BASE);
+      await flushMicrotasks();
+
+      expect(useEditorStore.getState().content).toBe(BASE);
+      expect(result.current.draftBanner).toBeNull();
+      expect(storedDraft()?.content).toBe(EDITED);
+    });
+
+    it('does not install the leave-page prompt', () => {
+      renderHook(() => useDraftAutosave({ enabled: false }));
+      load(BASE);
+      edit(EDITED);
+
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    });
+  });
 });

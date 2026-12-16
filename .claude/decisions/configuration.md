@@ -101,3 +101,26 @@ None found evidenced (e.g. a runtime-configurable endpoint fetched from some dis
 
 ### Status
 Accepted.
+
+## 5. Read-only mode is a separate build (`NEXT_PUBLIC_SCXML_READ_ONLY`), never a runtime switch
+
+### Context
+Plots embeds this editor to show a machine's SCXML on its System Info page, where it must only display the document. The viewer is served from Plots' own origin (`/scxml-editor/`), so anyone can open it directly or change the iframe's URL.
+
+### Decision
+The viewer build sets `NEXT_PUBLIC_SCXML_READ_ONLY=true`, inlined into the bundle and read through `isReadOnlyBuild()` (`src/lib/read-only.ts`). There is no URL param, host API method or stored setting that turns it on or off. Every other build leaves it unset. It is set per command, never in a `.env` file: by the viewer step of `release.yml` (the `scxml-viewer-<tag>-r.tar.gz` Plots pins and downloads) and by `deploy-plots.ps1` (local testing). See `features/read-only-viewer.md`.
+
+### Reason
+The developer rejected the first proposal, a `?readonly=1` URL param, because anyone can remove it. With the flag compiled in, the copy Plots serves has no edit mode to switch to. The actual guarantee is still server-side: Plots exposes no route that writes SCXML, so edits made by tampering with the page can't go anywhere.
+
+### Constraints
+Two artifacts per `-p` release: `scxml-editor-<tag>.zip` (LoopControl) and `scxml-viewer-<tag>-r.tar.gz` (Plots), from the same commit and with the same `version`; the toolbar label (`-r`) and `build-info.json` (`variant`) tell them apart. The viewer build also needs `SCXML_EDITOR_BASE_PATH=/scxml-editor`, because the static export otherwise emits root-relative `/_next/...` paths. Plots used to get the viewer by committing `deploy-plots.ps1` output; that was replaced by downloading a pinned release archive (version + SHA256) at Plots build time, so Plots' repo carries no build output.
+
+### Alternatives
+`?readonly=1` URL param (rejected, see Reason). A host API `setReadOnly()` call (same problem: the default would still be editable).
+
+### Evidence
+`src/lib/read-only.ts`, `.github/workflows/release.yml`, `deploy-plots.ps1`, `next.config.ts` (`basePath`, label, `build-info.json`).
+
+### Status
+Accepted.
