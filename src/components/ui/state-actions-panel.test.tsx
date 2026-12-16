@@ -1034,3 +1034,87 @@ describe('StateActionsPanel paste action', () => {
     expect(onApplyStateA).not.toHaveBeenCalledWith(expect.arrayContaining(['assign|copied|42']), expect.anything());
   });
 });
+
+describe('StateActionsPanel read-only (viewer build)', () => {
+  const rowText = (text: string) =>
+    screen.getByText((_, element) => element?.tagName.toLowerCase() === 'span' && element.textContent === text);
+
+  it('lists onentry and onexit actions with no add, paste, reorder, copy or delete controls', () => {
+    renderPanel({
+      readOnly: true,
+      entryActions: [
+        { type: 'assign', location: 'a', expr: '1' },
+        { type: 'send', event: 'tick', delayType: 'delay', delayValue: '1s' },
+      ],
+      exitActions: [{ type: 'cancel', sendid: 'tick' }],
+    });
+
+    expect(rowText('a = 1')).toBeInTheDocument();
+    expect(screen.getByText('tick')).toBeInTheDocument();
+    expect(screen.getAllByTestId('action-order-badge').map((b) => b.textContent)).toEqual(['1', '2']);
+    expect(screen.queryByTitle('Add action')).not.toBeInTheDocument();
+    expect(screen.queryByTitle(/Paste action|Copy an action first/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reorder action' })).not.toBeInTheDocument();
+    expect(screen.queryByTitle('Copy action')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText(/onexit/));
+    expect(screen.getByText('cancel:')).toBeInTheDocument();
+  });
+
+  it('lists event reactions', () => {
+    renderPanel({
+      readOnly: true,
+      internalEventActions: [{ event: 'evtA', location: 'x', expr: '1', type: 'internal' }],
+    });
+
+    fireEvent.click(screen.getByText(/event reactions/));
+    expect(screen.getByText('evtA')).toBeInTheDocument();
+    expect(rowText('x = 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reorder action' })).not.toBeInTheDocument();
+  });
+
+  it('clicking a row opens no edit form and never applies anything', () => {
+    const onApply = vi.fn();
+    const onApplyReactions = vi.fn();
+    renderPanel({
+      readOnly: true,
+      onApply,
+      onApplyReactions,
+      entryActions: [{ type: 'assign', location: 'a', expr: '1' }],
+      internalEventActions: [{ event: 'evtA', location: 'x', expr: '1', type: 'internal' }],
+    });
+
+    fireEvent.click(rowText('a = 1'));
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText(/event reactions/));
+    fireEvent.click(rowText('x = 1'));
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+
+    expect(onApply).not.toHaveBeenCalled();
+    expect(onApplyReactions).not.toHaveBeenCalled();
+  });
+
+  it('shows Initial State as a disabled, untooltipped checkbox that reflects the state', () => {
+    const onToggleInitial = vi.fn();
+    renderPanel({
+      readOnly: true,
+      isInitial: false,
+      canMarkInitial: false,
+      onToggleInitial,
+    });
+
+    const initial = screen.getByRole('checkbox', { name: 'Initial State' });
+    expect(initial).not.toBeChecked();
+    expect(initial).toBeDisabled();
+    expect(initial.closest('label')).not.toHaveAttribute('title');
+
+    fireEvent.click(initial);
+    expect(onToggleInitial).not.toHaveBeenCalled();
+  });
+
+  it('says "No actions." rather than inviting the user to add some', () => {
+    renderPanel({ readOnly: true });
+    expect(screen.getByText('No actions.')).toBeInTheDocument();
+  });
+});

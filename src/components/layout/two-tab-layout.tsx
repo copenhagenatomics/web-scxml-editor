@@ -10,6 +10,7 @@ import { Panel, Badge } from "@/components/ui/primitives";
 import { formatInitialTooltip, HIERARCHY_ROOT_KEY } from "@/lib/utils/hierarchy-initial-info";
 import { ValidationPanel } from "@/components/ui";
 import { usePanelStore } from "@/stores/panel-store";
+import { isReadOnlyBuild } from "@/lib/read-only";
 import type { ValidationError, ValidationFix } from "@/types/common";
 
 /** Set at build time by next.config.ts (release tag, or the nearest tag locally, e.g. v0.3.9). */
@@ -384,15 +385,20 @@ export const TwoTabLayout: React.FC<TwoTabLayoutProps> = ({
         {APP_VERSION && (
           <span
             className='mr-2 text-xs text-dimmed tabular-nums whitespace-nowrap hidden sm:inline'
-            title={`SCXML Editor ${APP_VERSION}`}
+            title={`SCXML ${isReadOnlyBuild() ? 'Viewer' : 'Editor'} ${APP_VERSION}`}
           >
             {APP_VERSION}
           </span>
         )}
 
-        <TipsPopover tips={editorTips} activeTab={activeTab} />
+        {/* Read-only build: the tips are all editing gestures, and the host picks the theme. */}
+        {!isReadOnlyBuild() && (
+          <>
+            <TipsPopover tips={editorTips} activeTab={activeTab} />
 
-        <ThemeToggle />
+            <ThemeToggle />
+          </>
+        )}
 
         {/* Built-in actions (undo/redo + ⋮ menu from page.tsx) */}
         {actions &&

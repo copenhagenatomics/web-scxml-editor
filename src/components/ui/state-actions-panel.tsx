@@ -56,6 +56,12 @@ interface StateActionsPanelProps {
   onToggleInitial: () => void;
   onApply: (entryActions: string[], exitActions: string[]) => void;
   onApplyReactions: (actions: InternalEventActionRow[]) => void;
+  /**
+   * View-only (the read-only viewer build): shows the onentry / onexit / event
+   * reactions lists and the Initial/Final state, with no way to add, edit, paste,
+   * copy, delete, reorder or toggle anything.
+   */
+  readOnly?: boolean;
 }
 
 function toStrings(rows: ActionRow[]): string[] {
@@ -86,6 +92,8 @@ interface SortableActionRowProps {
   onClick: () => void;
   onCopy?: () => void;
   onDelete: () => void;
+  /** Display only: no reorder grip, no copy/delete buttons, no click-to-edit. */
+  readOnly?: boolean;
   children: React.ReactNode;
 }
 
@@ -97,9 +105,13 @@ function SortableActionRow({
   onClick,
   onCopy,
   onDelete,
+  readOnly = false,
   children,
 }: SortableActionRowProps) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id, disabled });
+  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
+    id,
+    disabled: disabled || readOnly,
+  });
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -109,25 +121,29 @@ function SortableActionRow({
     <div
       ref={setNodeRef}
       style={style}
-      onClick={onClick}
-      className={`flex ${align === 'start' ? 'items-start' : 'items-center'} justify-between px-2 py-1.5 rounded text-xs cursor-pointer group hover:bg-muted`}
+      onClick={readOnly ? undefined : onClick}
+      className={`flex ${align === 'start' ? 'items-start' : 'items-center'} justify-between px-2 py-1.5 rounded text-xs ${
+        readOnly ? '' : 'cursor-pointer group hover:bg-muted'
+      }`}
     >
       <div className={`flex ${align === 'start' ? 'items-start' : 'items-center'} gap-1.5 min-w-0 flex-1`}>
-        <button
-          type='button'
-          aria-label='Reorder action'
-          disabled={disabled}
-          onClick={(e) => e.stopPropagation()}
-          {...attributes}
-          {...listeners}
-          className={`flex-shrink-0 ${
-            disabled
-              ? 'text-dimmed opacity-30 cursor-not-allowed'
-              : 'text-dimmed hover:text-default cursor-grab active:cursor-grabbing'
-          }`}
-        >
-          <GripVertical className='h-3 w-3' />
-        </button>
+        {!readOnly && (
+          <button
+            type='button'
+            aria-label='Reorder action'
+            disabled={disabled}
+            onClick={(e) => e.stopPropagation()}
+            {...attributes}
+            {...listeners}
+            className={`flex-shrink-0 ${
+              disabled
+                ? 'text-dimmed opacity-30 cursor-not-allowed'
+                : 'text-dimmed hover:text-default cursor-grab active:cursor-grabbing'
+            }`}
+          >
+            <GripVertical className='h-3 w-3' />
+          </button>
+        )}
         <span
           data-testid='action-order-badge'
           className='text-[10px] text-dimmed font-mono flex-shrink-0 w-4 text-right'
@@ -136,35 +152,37 @@ function SortableActionRow({
         </span>
         <div className='min-w-0 flex-1'>{children}</div>
       </div>
-      <div
-        className={`ml-2 flex-shrink-0 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity ${
-          align === 'start' ? 'mt-0.5' : ''
-        }`}
-      >
-        {onCopy && (
+      {!readOnly && (
+        <div
+          className={`ml-2 flex-shrink-0 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity ${
+            align === 'start' ? 'mt-0.5' : ''
+          }`}
+        >
+          {onCopy && (
+            <button
+              type='button'
+              title='Copy action'
+              onClick={(e) => {
+                e.stopPropagation();
+                onCopy();
+              }}
+              className='text-dimmed hover:text-primary'
+            >
+              <Copy className='h-3 w-3' />
+            </button>
+          )}
           <button
             type='button'
-            title='Copy action'
             onClick={(e) => {
               e.stopPropagation();
-              onCopy();
+              onDelete();
             }}
-            className='text-dimmed hover:text-primary'
+            className='text-dimmed hover:text-error'
           >
-            <Copy className='h-3 w-3' />
+            <X className='h-3 w-3' />
           </button>
-        )}
-        <button
-          type='button'
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete();
-          }}
-          className='text-dimmed hover:text-error'
-        >
-          <X className='h-3 w-3' />
-        </button>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -254,6 +272,7 @@ export function StateActionsPanel({
   onToggleInitial,
   onApply,
   onApplyReactions,
+  readOnly = false,
 }: StateActionsPanelProps) {
   const [activeTab, setActiveTab] = React.useState<Tab>('onentry');
   const [localEntry, setLocalEntry] = React.useState<WithRowId<ActionRow>[]>(() => withRowIds(initialEntry));
@@ -930,35 +949,40 @@ export function StateActionsPanel({
         {/* Sub-header: stateId + add button */}
         <div className='flex items-center justify-between px-3 py-1.5 border-b border-default bg-muted flex-shrink-0'>
           <p className='text-xs text-primary'>{stateId}</p>
-          <div className='flex items-center gap-1'>
-            <button
-              onClick={handlePaste}
-              disabled={!canPaste}
-              title={canPaste ? 'Paste action' : 'Copy an action first'}
-              className={`p-0.5 rounded transition-colors ${
-                canPaste
-                  ? 'text-dimmed hover:text-primary hover:bg-primary-muted'
-                  : 'text-dimmed opacity-30 cursor-not-allowed'
-              }`}
-            >
-              <ClipboardPaste className='h-4 w-4' />
-            </button>
-            <button
-              onClick={handleAddClick}
-              title='Add action'
-              className='text-dimmed hover:text-primary p-0.5 rounded hover:bg-primary-muted transition-colors'
-            >
-              <Plus className='h-4 w-4' />
-            </button>
-          </div>
+          {!readOnly && (
+            <div className='flex items-center gap-1'>
+              <button
+                onClick={handlePaste}
+                disabled={!canPaste}
+                title={canPaste ? 'Paste action' : 'Copy an action first'}
+                className={`p-0.5 rounded transition-colors ${
+                  canPaste
+                    ? 'text-dimmed hover:text-primary hover:bg-primary-muted'
+                    : 'text-dimmed opacity-30 cursor-not-allowed'
+                }`}
+              >
+                <ClipboardPaste className='h-4 w-4' />
+              </button>
+              <button
+                onClick={handleAddClick}
+                title='Add action'
+                className='text-dimmed hover:text-primary p-0.5 rounded hover:bg-primary-muted transition-colors'
+              >
+                <Plus className='h-4 w-4' />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Initial State toggle — only markable for simple/compound states.
             Unmarking is always allowed; only marking can be blocked (it would
-            merge two Initial State groups). */}
+            merge two Initial State groups).
+            Read-only: stays visible as information, always disabled, without
+            the "why it's blocked" tooltip. */}
         {(stateType === 'simple' || stateType === 'compound') && (() => {
-          const disabled = !isInitial && !canMarkInitial;
-          const title = !isInitial && !canMarkInitial
+          const blocked = !isInitial && !canMarkInitial;
+          const disabled = readOnly || blocked;
+          const title = blocked && !readOnly
             ? 'This state is already connected (directly or indirectly) to another Initial State — marking it would merge two Initial State groups'
             : undefined;
 
@@ -974,7 +998,9 @@ export function StateActionsPanel({
                   type='checkbox'
                   checked={isInitial}
                   disabled={disabled}
-                  onChange={onToggleInitial}
+                  // Not just disabled: no handler at all in read-only.
+                  readOnly={readOnly}
+                  onChange={readOnly ? undefined : onToggleInitial}
                   className='h-3 w-3'
                 />
                 Initial State
@@ -1014,7 +1040,7 @@ export function StateActionsPanel({
         {activeTab === 'reactions' ? (
           <>
             {localReactions.length === 0 && formMode !== 'adding' && (
-              <PanelEmptyState><p>No reactions yet.</p></PanelEmptyState>
+              <PanelEmptyState><p>{readOnly ? 'No reactions.' : 'No reactions yet.'}</p></PanelEmptyState>
             )}
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleReactionsDragEnd}>
               <SortableContext
@@ -1031,6 +1057,7 @@ export function StateActionsPanel({
                       index={index}
                       disabled={formMode !== 'idle'}
                       align='start'
+                      readOnly={readOnly}
                       onClick={() => handleReactionsRowClick(row, index)}
                       onCopy={() => handleCopyReaction(row)}
                       onDelete={() => handleDelete(index)}
@@ -1056,7 +1083,7 @@ export function StateActionsPanel({
         ) : (
           <>
             {currentList.length === 0 && formMode !== 'adding' && (
-              <PanelEmptyState><p>No actions yet.</p></PanelEmptyState>
+              <PanelEmptyState><p>{readOnly ? 'No actions.' : 'No actions yet.'}</p></PanelEmptyState>
             )}
 
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleActionsDragEnd}>
@@ -1074,6 +1101,7 @@ export function StateActionsPanel({
                       index={index}
                       disabled={formMode !== 'idle'}
                       align='start'
+                      readOnly={readOnly}
                       onClick={() => handleRowClick(row, index)}
                       onCopy={row.type === 'assign' ? () => handleCopyRow(row) : undefined}
                       onDelete={() => handleDelete(index)}

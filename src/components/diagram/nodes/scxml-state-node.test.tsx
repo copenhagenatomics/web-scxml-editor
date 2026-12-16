@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import React from 'react';
 import { ReactFlowProvider, useStoreApi } from 'reactflow';
 import {
@@ -154,5 +154,57 @@ describe('SCXMLStateNode — alt-click remove anchor', () => {
     fireEvent.click(handleById(container, 'bottom-1'), { altKey: true });
     expect(onRemoveAnchor).not.toHaveBeenCalled();
     expect(toasts(ANCHOR_IN_USE_MESSAGE)).toHaveLength(1);
+  });
+});
+
+describe('SCXMLStateNode — read-only viewer', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  // In the read-only build visual-diagram passes no edit callbacks, and
+  // use-hierarchy-navigation no onNavigateInto for a childless state.
+  it('shows no edit controls when no edit callbacks are passed', () => {
+    renderNode('Idle', { label: 'Idle', stateType: 'simple', isInitial: false });
+    expect(screen.queryByTitle('Delete state')).not.toBeInTheDocument();
+    expect(screen.queryByTitle(/Navigate into this state/)).not.toBeInTheDocument();
+    expect(screen.queryByText('+ Add Actions')).not.toBeInTheDocument();
+    expect(screen.getByText('Idle')).not.toHaveAttribute('title');
+  });
+
+  it('still offers drill-down into a state with children', () => {
+    renderNode('Parent', {
+      label: 'Parent',
+      stateType: 'compound',
+      hasChildren: true,
+      onNavigateInto: vi.fn(),
+    });
+    expect(screen.getByTitle('Navigate into this state')).toBeInTheDocument();
+  });
+
+  it('keeps every handle mounted but invisible in the read-only build', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SCXML_READ_ONLY', 'true');
+    vi.resetModules();
+    const { SCXMLStateNode: ReadOnlyNode } = await import('./scxml-state-node');
+    const { ReactFlowProvider: Provider } = await import('reactflow');
+
+    const { container } = render(
+      <Provider>
+        <ReadOnlyNode {...baseProps} id='A' data={{ label: 'A', stateType: 'simple' }} />
+      </Provider>
+    );
+    const all = container.querySelectorAll('.react-flow__handle');
+    expect(all.length).toBe(8);
+    all.forEach((handle) => {
+      expect(handle).toHaveClass('!opacity-0', '!pointer-events-none', '!w-4', '!h-4');
+    });
+  });
+
+  it('shows the handles in a normal build', () => {
+    const { container } = renderNode('A', { label: 'A', stateType: 'simple' });
+    container.querySelectorAll('.react-flow__handle').forEach((handle) => {
+      expect(handle).not.toHaveClass('!opacity-0');
+    });
   });
 });

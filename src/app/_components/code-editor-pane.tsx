@@ -2,6 +2,7 @@
 
 import { XMLEditor, type XMLEditorRef } from '@/components/editor';
 import { ValidationPanel } from '@/components/ui';
+import { isReadOnlyBuild } from '@/lib/read-only';
 import { useIsDark } from '@/lib/theme/use-is-dark';
 import { useEditorStore } from '@/stores/editor-store';
 import { useHostAPIStore } from '@/stores/host-api-store';
@@ -14,7 +15,8 @@ export interface CodeEditorPaneProps {
   editorRef: React.RefObject<XMLEditorRef | null>;
   onContentChange: (content: string) => void;
   onErrorClick: (error: ValidationError) => void;
-  onApplyValidationFix: (fix: ValidationFix) => void;
+  /** Omitted in the read-only build, which hides the validation panel's fix buttons. */
+  onApplyValidationFix?: (fix: ValidationFix) => void;
   validationPanelTab: 'validation' | 'host-alerts';
   onValidationTabChange: (tab: 'validation' | 'host-alerts') => void;
   onValidationClose: () => void;
@@ -51,6 +53,7 @@ export function CodeEditorPane({
           height='100%'
           theme={isDark ? 'dark' : 'light'}
           onMount={onEditorMount}
+          readOnly={isReadOnlyBuild()}
         />
       </div>
       <div className='shrink-0 h-full'>
@@ -66,7 +69,10 @@ export function CodeEditorPane({
           onDismissHostError={dismissHostError}
           onClearHostErrors={clearHostErrors}
         />
-        <SidePanels onEntriesChange={onEntriesChange} onContentChange={onContentChange} />
+        {/* Config / channel mapping / events / GitHub all edit the document. */}
+        {!isReadOnlyBuild() && (
+          <SidePanels onEntriesChange={onEntriesChange} onContentChange={onContentChange} />
+        )}
       </div>
     </div>
   );

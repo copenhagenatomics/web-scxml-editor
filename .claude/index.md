@@ -15,7 +15,7 @@ Project
  ├── Onboarding     → onboarding/README.md         (start here — first-day mental model, links out to everything else)
  ├── Architecture   → project/architecture.md, project/scxml-rules.md, project/ui-rules.md, project/coding-rules.md
  ├── Rules          → project/project-rules.md   (the 23-section constitution)
- ├── Features       → features/*.md               (38 docs, one per feature, equal depth)
+ ├── Features       → features/*.md               (40 docs, one per feature, equal depth)
  ├── Decisions      → decisions/*.md               (14 topical files, ~80 numbered records)
  ├── Skills         → skills/*/SKILL.md            (10 skills — how to approach a kind of task)
  └── Workflows      → workflows/*.md               (step-by-step processes the skills specialize, incl. how knowledge sync itself works)
@@ -33,7 +33,7 @@ Because the 10 skills are organized by **activity shape** (what kind of work is 
 
 This same routing also runs in reverse after the work is done: `.claude/skills/knowledge-maintenance/SKILL.md` and `.claude/workflows/knowledge-maintenance.md` define exactly when a completed change requires a `.claude/*.md` update (and, just as importantly, when it doesn't) — see `workflows/development.md` steps 17–20 for where this fits in the overall task sequence (impact analysis → update → review the doc diff → verify it matches the final code), and `workflows/knowledge-maintenance.md` for the full decision procedure. This closing phase runs automatically as part of finishing any task — a developer should never need to separately ask "update the documentation."
 
-All 38 feature documents in `features/` follow the identical template and are treated at equal depth — no feature was prioritized over another: **Purpose, User behavior, UI behavior, Architecture, Relevant components, State/store relationships, Data flow, SCXML behavior, Validation, Related features, Related files, Tests, Edge cases, Known limitations, Important invariants, Design decisions, Things that must not be broken** (the two earlier research passes used a slightly different section order/naming for the same content — treat section names as equivalent, e.g. "Internal architecture" ≈ "Architecture", "Relevant utilities" folds into "Data flow").
+All 40 feature documents in `features/` follow the identical template and are treated at equal depth — no feature was prioritized over another: **Purpose, User behavior, UI behavior, Architecture, Relevant components, State/store relationships, Data flow, SCXML behavior, Validation, Related features, Related files, Tests, Edge cases, Known limitations, Important invariants, Design decisions, Things that must not be broken** (the two earlier research passes used a slightly different section order/naming for the same content — treat section names as equivalent, e.g. "Internal architecture" ≈ "Architecture", "Relevant utilities" folds into "Data flow").
 
 ## `onboarding/` — read this first if you're new
 
@@ -112,6 +112,7 @@ Use this table to route a task to the correct doc(s) **before** reading source c
 | crash, blank screen, "something went wrong", ErrorBoundary | [error-handling-and-resilience.md](features/error-handling-and-resilience.md) |
 | tips, toolbar hints, lightbulb, 💡 | [tips-popover.md](features/tips-popover.md) |
 | embedding, iframe, LoopControl, `window.ScxmlEditorAPI`, host integration | [host-api-embedding.md](features/host-api-embedding.md) |
+| read-only, viewer, Plots, System Info, `NEXT_PUBLIC_SCXML_READ_ONLY`, `deploy-plots.ps1`, `basePath`, "can't edit" | [read-only-viewer.md](features/read-only-viewer.md) |
 | autosave, draft, restore unsaved changes, "Leave page?" prompt, `isDirty`, `markSaved`, data loss on navigation | [draft-autosave.md](features/draft-autosave.md) |
 | config value, `conf_`, IO.Conf, per-deployment setting | [config-panel.md](features/config-panel.md) |
 | channel, channel mapping, unresolved reference, `this_`, "isn't mapped to a channel" warning, `validateChannelMappings`, bogus channel ref (`Math`, `floor`) | [channel-mapping-panel.md](features/channel-mapping-panel.md) |
@@ -126,7 +127,7 @@ If a request doesn't match any row above, check the full alphabetical table belo
 
 ---
 
-## `features/` — full alphabetical registry (37 docs, equal depth)
+## `features/` — full alphabetical registry (40 docs, equal depth)
 
 | File | Feature |
 |---|---|
@@ -152,6 +153,7 @@ If a request doesn't match any row above, check the full alphabetical table belo
 | [monaco-code-editor.md](features/monaco-code-editor.md) | XML syntax highlighting, hover docs, autocomplete, paste normalization |
 | [node-positioning.md](features/node-positioning.md) | Manual placement, `viz:xywh` storage, the auto-layout priority rule |
 | [parallel-state-auto-grouping.md](features/parallel-state-auto-grouping.md) | Live auto-wrap of 2+ Initial-State work trees into a real `<parallel>` element, its invisible wrapper node and region divider overlay |
+| [read-only-viewer.md](features/read-only-viewer.md) | The separate read-only build Plots embeds: what's disabled, how, and how it's built and deployed |
 | [scxml-parsing.md](features/scxml-parsing.md) | Hand-rolled syntax checker + fast-xml-parser, distinct from validation |
 | [scxml-serialization.md](features/scxml-serialization.md) | The two independent object-tree/DOM → XML string serializers |
 | [scxml-validation.md](features/scxml-validation.md) | The 16-pass validator pipeline, error surfacing, known gaps |
@@ -179,7 +181,7 @@ If a request doesn't match any row above, check the full alphabetical table belo
 - **Behavioral editing**: state-actions-panel, events-and-executable-actions.
 - **Code editor**: monaco-code-editor.
 - **App shell / chrome**: theme-and-appearance, tips-popover, error-handling-and-resilience.
-- **Host/LoopControl integration**: host-api-embedding, config-panel, channel-mapping-panel, events-user-actions-panel, hidden-actions.
+- **Host/LoopControl integration**: host-api-embedding, read-only-viewer, config-panel, channel-mapping-panel, events-user-actions-panel, hidden-actions.
 - **External integration**: github-integration.
 
 ### Verified-absent features (investigated, confirmed not to exist — do not build on an assumption these are present)
