@@ -31,7 +31,7 @@ Let a user create, edit, and visually understand transitions (SCXML's core contr
 
 ## Relevant components
 
-`src/components/diagram/transition-panel.tsx` (the live editing UI), `src/components/diagram/edges/scxml-transition-edge.tsx` (rendering). `src/components/diagram/transition-view-panel.tsx` is its view-only counterpart, rendered instead of it in the read-only viewer build (see `read-only-viewer.md`); a change to what the Transition panel shows probably belongs in both. **Dead code, do not extend**: `src/components/diagram/transition-edit-bar.tsx` — superseded by `transition-panel.tsx`, not imported anywhere outside itself.
+`src/components/diagram/transition-panel.tsx` (the live editing UI), `src/components/diagram/edges/scxml-transition-edge.tsx` (rendering). `src/components/diagram/transition-view-panel.tsx` is its view-only counterpart, rendered instead of it in the read-only viewer (see `read-only-viewer.md`); a change to what the Transition panel shows probably belongs in both. **Dead code, do not extend**: `src/components/diagram/transition-edit-bar.tsx` — superseded by `transition-panel.tsx`, not imported anywhere outside itself.
 
 ## Relevant state/store
 

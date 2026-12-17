@@ -31,23 +31,22 @@ function resolveCommit(): string | null {
   }
 }
 
-// Same check as isReadOnlyBuild() (src/lib/read-only.ts), read here at build time.
-const readOnly = process.env.NEXT_PUBLIC_SCXML_READ_ONLY === "true";
 const version = resolveAppVersion();
-// The read-only viewer (Plots) and the editor (LoopControl) are built from the same
-// release, so they share `version`. The label shown in the toolbar tells them apart:
-// v0.4.4-p for the editor, v0.4.4-p-r for the viewer.
-const label = readOnly ? `${version}-r` : version;
+// URL prefix the static export is served under, when not the site root. The release
+// workflow, deploy.ps1 and deploy-plots.ps1 set /scxml-editor, where both LoopControl and
+// Plots serve it; `npm run dev` and a plain `npm run build` leave it unset.
+const basePath = process.env.SCXML_EDITOR_BASE_PATH || undefined;
 
-// Machine-readable identity of this build, exported as /build-info.json. Plots'
-// fetch script checks it (variant, readOnly, version) before shipping a viewer, so
-// an editor build can't be pinned there by mistake. Written into public/ (git-ignored)
-// because Next copies public/ into the export; regenerated on every build and dev start.
+// Machine-readable identity of this build, exported as /build-info.json. Plots' fetch
+// script requires `runtimeConfig`: it says this build obeys config.json
+// (src/lib/runtime-config.ts). An older build would ignore that file and stay editable.
+// Written into public/ (git-ignored) because Next copies public/ into the export;
+// regenerated on every build and dev start.
 mkdirSync("public", { recursive: true });
 writeFileSync(
   "public/build-info.json",
   `${JSON.stringify(
-    { version, label, variant: readOnly ? "viewer" : "editor", readOnly, commit: resolveCommit() },
+    { version, runtimeConfig: true, commit: resolveCommit() },
     null,
     2
   )}\n`
@@ -55,13 +54,9 @@ writeFileSync(
 
 const nextConfig: NextConfig = {
   output: "export",
-  // URL prefix the static export is served under, when not the site root. Set for
-  // the read-only viewer build (`/scxml-editor`, inside Plots) by the release
-  // workflow and deploy-plots.ps1; unset for every other build, which keeps
-  // today's root-relative `/_next/...` asset paths.
-  basePath: process.env.SCXML_EDITOR_BASE_PATH || undefined,
+  basePath,
   env: {
-    NEXT_PUBLIC_APP_VERSION: label,
+    NEXT_PUBLIC_APP_VERSION: version,
   },
   webpack: (config, { isServer }) => {
     if (!isServer) {

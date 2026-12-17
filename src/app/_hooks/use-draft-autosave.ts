@@ -47,7 +47,7 @@ export type DraftBannerState =
  * Must be called before useHostAPIBridge: the host may call loadScxml synchronously
  * from inside the bridge's mount effect, and this hook's subscription has to exist by then.
  *
- * `enabled: false` (the read-only viewer build) makes it inert: no storage reads or
+ * `enabled: false` (the read-only viewer) makes it inert: no storage reads or
  * writes, no banner, no leave-page prompt. The viewer has no edits to keep, and it
  * runs on its host's origin, where a draft slot would be shared with nothing.
  */

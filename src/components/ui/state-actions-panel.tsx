@@ -70,7 +70,7 @@ interface StateActionsPanelProps {
    */
   validateReactions?: (actions: InternalEventActionRow[]) => { blocked: boolean; reason?: string };
   /**
-   * View-only (the read-only viewer build): shows the onentry / onexit / event
+   * View-only (the read-only viewer): shows the onentry / onexit / event
    * reactions lists and the Initial/Final state, with no way to add, edit, paste,
    * copy, delete, reorder or toggle anything.
    */

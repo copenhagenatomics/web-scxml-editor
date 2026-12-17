@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, renderHook } from '@testing-library/react';
 import type { Node } from 'reactflow';
 import { useHierarchyNavigation } from './use-hierarchy-navigation';
+import { setRuntimeConfig } from '@/lib/runtime-config';
 import { useEditorStore } from '@/stores/editor-store';
 
 const node = (id: string, parentId?: string): Node => ({
@@ -30,7 +31,7 @@ describe('useHierarchyNavigation — onNavigateInto', () => {
   afterEach(() => {
     // Unmount before resetting the store the hook subscribes to.
     cleanup();
-    vi.unstubAllEnvs();
+    setRuntimeConfig({ readOnly: false, loadFailed: false });
     useEditorStore.getState().reset();
   });
 
@@ -40,8 +41,8 @@ describe('useHierarchyNavigation — onNavigateInto', () => {
     expect(byId(nodes, 'Leaf').data.onNavigateInto).toBeTypeOf('function');
   });
 
-  it('is offered only for states with children in the read-only build', () => {
-    vi.stubEnv('NEXT_PUBLIC_SCXML_READ_ONLY', 'true');
+  it('is offered only for states with children in the read-only viewer', () => {
+    setRuntimeConfig({ readOnly: true, loadFailed: false });
     const nodes = rootNodes();
     expect(byId(nodes, 'Parent').data.onNavigateInto).toBeTypeOf('function');
     expect(byId(nodes, 'Leaf').data.onNavigateInto).toBeUndefined();

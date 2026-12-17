@@ -64,7 +64,7 @@ Reading `localStorage`/`matchMedia` for the user's theme preference only in a `u
 This is the standard, well-known technique for avoiding flash-of-wrong-theme in React apps that can't rely on server-rendered theme state (this app is a static export with no server-side rendering at request time) — not something the project needed to invent, but a deliberate application of a known pattern.
 
 ### Constraints
-The inline script's fallback logic (localStorage → matchMedia) must be kept manually in sync with the equivalent logic in `src/lib/theme/theme.ts`'s `getInitialTheme()` — they are two independent implementations of the same idea (one as a literal JS string, one as real TypeScript) with no shared, type-checked contract between them.
+The inline script first honours a host's `?theme=` param. Its fallback logic after that (localStorage → matchMedia) must be kept manually in sync with the equivalent logic in `src/lib/theme/theme.ts`'s `getInitialTheme()` — they are two independent implementations of the same idea (one as a literal JS string, one as real TypeScript) with no shared, type-checked contract between them.
 
 ### Alternatives
 A post-hydration `useEffect`-only approach (simpler, but with a visible flash) is the implicit, rejected default.

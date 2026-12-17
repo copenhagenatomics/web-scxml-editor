@@ -112,7 +112,7 @@ Use this table to route a task to the correct doc(s) **before** reading source c
 | crash, blank screen, "something went wrong", ErrorBoundary | [error-handling-and-resilience.md](features/error-handling-and-resilience.md) |
 | tips, toolbar hints, lightbulb, 💡 | [tips-popover.md](features/tips-popover.md) |
 | embedding, iframe, LoopControl, `window.ScxmlEditorAPI`, host integration | [host-api-embedding.md](features/host-api-embedding.md) |
-| read-only, viewer, Plots, System Info, `NEXT_PUBLIC_SCXML_READ_ONLY`, `deploy-plots.ps1`, `basePath`, "can't edit" | [read-only-viewer.md](features/read-only-viewer.md) |
+| read-only, viewer, Plots, System Info, `config.json`, `runtime-config.ts`, `deploy-plots.ps1`, `basePath`, "can't edit" | [read-only-viewer.md](features/read-only-viewer.md) |
 | autosave, draft, restore unsaved changes, "Leave page?" prompt, `isDirty`, `markSaved`, data loss on navigation | [draft-autosave.md](features/draft-autosave.md) |
 | config value, `conf_`, IO.Conf, per-deployment setting | [config-panel.md](features/config-panel.md) |
 | channel, channel mapping, unresolved reference, `this_`, "isn't mapped to a channel" warning, `validateChannelMappings`, bogus channel ref (`Math`, `floor`) | [channel-mapping-panel.md](features/channel-mapping-panel.md) |
@@ -153,7 +153,7 @@ If a request doesn't match any row above, check the full alphabetical table belo
 | [monaco-code-editor.md](features/monaco-code-editor.md) | XML syntax highlighting, hover docs, autocomplete, paste normalization |
 | [node-positioning.md](features/node-positioning.md) | Manual placement, `viz:xywh` storage, the auto-layout priority rule |
 | [parallel-state-auto-grouping.md](features/parallel-state-auto-grouping.md) | A compound state with 2+ Initial-State work trees becomes a real `<parallel>` (root: `__root_parallel`); regions drawn as columns with a divider overlay |
-| [read-only-viewer.md](features/read-only-viewer.md) | The separate read-only build Plots embeds: what's disabled, how, and how it's built and deployed |
+| [read-only-viewer.md](features/read-only-viewer.md) | The read-only mode Plots embeds: what's disabled, how `config.json` switches it on, and how it's deployed |
 | [scxml-parsing.md](features/scxml-parsing.md) | Hand-rolled syntax checker + fast-xml-parser, distinct from validation |
 | [scxml-serialization.md](features/scxml-serialization.md) | The two independent object-tree/DOM → XML string serializers |
 | [scxml-validation.md](features/scxml-validation.md) | The 17-pass validator pipeline, error surfacing, known gaps |

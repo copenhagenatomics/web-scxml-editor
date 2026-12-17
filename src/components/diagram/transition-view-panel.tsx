@@ -19,7 +19,7 @@ interface TransitionViewPanelProps {
 }
 
 /**
- * View-only counterpart of TransitionPanel, used by the read-only viewer build:
+ * View-only counterpart of TransitionPanel, used by the read-only viewer:
  * shows a transition's source → target, event (with "after X" reconstructed),
  * condition and executable content, with nothing to edit or save.
  */
