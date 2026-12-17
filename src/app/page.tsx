@@ -17,6 +17,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { CodeEditorPane } from './_components/code-editor-pane';
 import { DraftRestoreBanner } from './_components/draft-restore-banner';
 import { PdfExportOverlay } from './_components/pdf-export-overlay';
+import { TreeViewPane } from './_components/tree-view-pane';
 import { VisualEditorPane, type DiagramChangeType } from './_components/visual-editor-pane';
 import { WelcomeScreen } from './_components/welcome-screen';
 import { useContentValidation } from './_hooks/use-content-validation';
@@ -329,6 +330,12 @@ export default function Home() {
                     onSCXMLChange={handleSCXMLChangeFromDiagram}
                     isUpdatingFromHistory={isUpdatingFromHistory}
                     historyActionType={currentHistoryActionType}
+                    onEntriesChange={handleEntriesChange}
+                    onContentChange={handleContentChange}
+                  />
+                }
+                treeView={
+                  <TreeViewPane
                     onEntriesChange={handleEntriesChange}
                     onContentChange={handleContentChange}
                   />

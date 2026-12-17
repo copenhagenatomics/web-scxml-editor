@@ -67,7 +67,7 @@ None directly. Validation errors reach this feature only via `focusTarget`.
 ## Known limitations
 
 - The converter (`scxml-to-xstate.ts`) computes real ReactFlow `parentId`/`extent: 'parent'`/`expandParent: true` wiring as if for nested rendering, which this hook then discards every render. This is dead weight computed on every conversion for no current visual effect — acceptable given it's a deliberate product choice, but worth knowing if you're trying to understand why that wiring exists at all.
-- No "zoomed out, see everything" view exists — for very deep hierarchies, understanding overall structure requires navigating level by level or using the "State Path" popover.
+- The canvas has no "zoomed out, see everything" mode. The read-only Tree tab (`state-tree-view.md`) shows the whole hierarchy instead, but clicking a state there doesn't navigate the canvas (yet).
 
 ## Important edge cases
 

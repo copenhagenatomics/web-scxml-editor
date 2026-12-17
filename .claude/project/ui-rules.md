@@ -4,7 +4,7 @@ Concrete, verified UI/UX rules implemented in this codebase. If you change inter
 
 ## Layout shell
 
-- Exactly **one primary view is visible at a time**: Code tab or Visual tab (`TwoTabLayout`, `src/components/layout/two-tab-layout.tsx`). There is no split view.
+- Exactly **one primary view is visible at a time**: Visual, Tree or Code (toolbar buttons in that order; `TwoTabLayout`, `src/components/layout/two-tab-layout.tsx`, which keeps that name despite now holding three views). There is no split view. The Tree tab is read-only (`features/state-tree-view.md`).
 - Exactly **one side panel can be open at a time** — `usePanelStore.activePanel` is a single value, not a set. Opening a new panel implicitly closes any other (Config / Channel Mapping / Events / Validation / Transition / State Actions / GitHub all share this one slot).
 - The breadcrumb + "State Path" popover only appears once you've navigated into at least one compound state (`currentPath.length > 0`); at root level, no breadcrumb is shown.
 - Host-registered custom command buttons (via `registerCommand()`) render in the toolbar next to the tab switcher, before the breadcrumb.

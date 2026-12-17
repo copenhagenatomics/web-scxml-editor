@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useEffect, useRef } from "react";
-import { Code2, Workflow, ChevronRight, Home, Layers } from "lucide-react";
+import { Code2, Workflow, ChevronRight, Home, Layers, FolderTree } from "lucide-react";
 import { TipsPopover, type Tip } from "./tips-popover";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useHostAPIStore } from "@/stores/host-api-store";
@@ -18,6 +18,8 @@ const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION;
 interface TwoTabLayoutProps {
   codeEditor: React.ReactNode;
   visualDiagram: React.ReactNode;
+  /** Read-only state hierarchy tree (the "Tree" tab). */
+  treeView: React.ReactNode;
   fileInfo?: {
     name?: string;
     isDirty?: boolean;
@@ -35,11 +37,12 @@ interface TwoTabLayoutProps {
   onApplyValidationFix?: (fix: ValidationFix) => void;
 }
 
-export type TabType = "code" | "visual";
+export type TabType = "code" | "visual" | "tree";
 
 export const TwoTabLayout: React.FC<TwoTabLayoutProps> = ({
   codeEditor,
   visualDiagram,
+  treeView,
   fileInfo,
   actions,
   validationPanelTab,
@@ -105,6 +108,38 @@ export const TwoTabLayout: React.FC<TwoTabLayoutProps> = ({
     },
     [setFocusTarget, onNavigateToLine]
   );
+
+  // The tree has nothing to highlight, so an error with a line opens it in the
+  // Code Editor. State-only errors can't be focused from here: the diagram's
+  // focus effect needs its nodes already built, which isn't true on a fresh mount.
+  const handleTreeErrorClick = useCallback(
+    (error: ValidationError) => {
+      if (error.line && error.column) {
+        setActiveTab("code");
+        onNavigateToLine(error.line, error.column);
+      }
+    },
+    [onNavigateToLine]
+  );
+
+  const validationOverlay = (onErrorClick: (error: ValidationError) => void, supportsStateHighlight: boolean) =>
+    activePanel === 'validation' && (
+      <div className='absolute right-4 top-4 bottom-4 z-40'>
+        <ValidationPanel
+          errors={errors}
+          hostErrors={hostErrors}
+          isVisible={true}
+          activeTab={validationPanelTab}
+          onClose={onValidationClose}
+          onTabChange={onValidationTabChange}
+          onErrorClick={onErrorClick}
+          onApplyFix={onApplyValidationFix}
+          supportsStateHighlight={supportsStateHighlight}
+          onDismissHostError={dismissHostError}
+          onClearHostErrors={clearHostErrors}
+        />
+      </div>
+    );
 
   const editorTips: Tip[] = [
     {
@@ -202,6 +237,11 @@ export const TwoTabLayout: React.FC<TwoTabLayoutProps> = ({
         </>
       ),
     },
+    {
+      tab: "tree" as const,
+      content:
+        "The tree is read-only. Use the chevrons to expand or collapse states; edit states in the Visual Diagram or Code Editor.",
+    },
   ];
 
   return (
@@ -240,6 +280,17 @@ export const TwoTabLayout: React.FC<TwoTabLayoutProps> = ({
           }`}
         >
           <Workflow className='h-4 w-4' />
+        </button>
+        <button
+          onClick={() => handleTabChange("tree")}
+          title="State Tree"
+          className={`p-2 rounded-md transition-colors ${
+            activeTab === "tree"
+              ? "bg-primary-muted text-primary"
+              : "text-muted hover:bg-muted hover:text-default"
+          }`}
+        >
+          <FolderTree className='h-4 w-4' />
         </button>
         <button
           onClick={() => handleTabChange("code")}
@@ -409,23 +460,13 @@ export const TwoTabLayout: React.FC<TwoTabLayoutProps> = ({
         {activeTab === "visual" && (
           <div className='h-full bg-muted relative'>
             {visualDiagram}
-            {activePanel === 'validation' && (
-              <div className='absolute right-4 top-4 bottom-4 z-40'>
-                <ValidationPanel
-                  errors={errors}
-                  hostErrors={hostErrors}
-                  isVisible={true}
-                  activeTab={validationPanelTab}
-                  onClose={onValidationClose}
-                  onTabChange={onValidationTabChange}
-                  onErrorClick={handleVisualErrorClick}
-                  onApplyFix={onApplyValidationFix}
-                  supportsStateHighlight={true}
-                  onDismissHostError={dismissHostError}
-                  onClearHostErrors={clearHostErrors}
-                />
-              </div>
-            )}
+            {validationOverlay(handleVisualErrorClick, true)}
+          </div>
+        )}
+        {activeTab === "tree" && (
+          <div className='h-full relative'>
+            {treeView}
+            {validationOverlay(handleTreeErrorClick, false)}
           </div>
         )}
       </div>

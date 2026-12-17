@@ -6,16 +6,19 @@ import { Panel } from '@/components/ui/primitives';
 
 export interface Tip {
   content: React.ReactNode;
-  tab?: 'code' | 'visual' | 'both';
+  /** 'both' tips show on every tab. */
+  tab?: TipTab | 'both';
 }
 
-export function filterTipsForTab(tips: Tip[], activeTab: 'code' | 'visual'): Tip[] {
+type TipTab = 'code' | 'visual' | 'tree';
+
+export function filterTipsForTab(tips: Tip[], activeTab: TipTab): Tip[] {
   return tips.filter((tip) => !tip.tab || tip.tab === 'both' || tip.tab === activeTab);
 }
 
 interface TipsPopoverProps {
   tips: Tip[];
-  activeTab: 'code' | 'visual';
+  activeTab: TipTab;
 }
 
 /**
