@@ -46,6 +46,26 @@ describe('runtime config', () => {
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith(url, expect.objectContaining({ cache: 'no-store' }));
   });
 
+  describe('embedding in an inline <script>', () => {
+    // Built with fromCharCode so no raw separator character sits in this source file.
+    const SEPARATORS = String.fromCharCode(0x2028, 0x2029);
+    const HOSTILE_BASE_PATH = `/x</script><script>alert(1)</script>${SEPARATORS}`;
+
+    it('never contains a character that could close the script tag or break the line', () => {
+      const script = runtimeConfigScript(HOSTILE_BASE_PATH);
+      expect(script).not.toMatch(/<\/script/i);
+      for (const ch of ['<', '>', ...SEPARATORS]) {
+        expect(script).not.toContain(ch);
+      }
+    });
+
+    it('still requests the exact path at runtime', async () => {
+      fetchMock.mockResolvedValue(new Response('{"readOnly":false}'));
+      await load(HOSTILE_BASE_PATH);
+      expect(fetchMock.mock.calls[0][0]).toBe(`${HOSTILE_BASE_PATH}/config.json`);
+    });
+  });
+
   it('takes nothing from the page URL', async () => {
     window.history.replaceState(null, '', '/?readOnly=false&config=/other.json#readOnly=false');
     fetchMock.mockResolvedValue(new Response('{"readOnly":true}'));
