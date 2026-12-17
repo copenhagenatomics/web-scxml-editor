@@ -39,6 +39,9 @@ jobs:
           NEXT_TELEMETRY_DISABLED: 1
           # Version shown in the toolbar (read in next.config.ts), e.g. v0.4.0 or v0.4.0-p.
           NEXT_PUBLIC_APP_VERSION: ${{ steps.version.outputs.VERSION }}
+          # Both hosts (LoopControl and Plots) serve the app under /scxml-editor.
+          # Ignored by a branch whose next.config.ts doesn't read it.
+          SCXML_EDITOR_BASE_PATH: /scxml-editor
           # Baked into this release's static bundle for the LoopControl-embedded
           # deployment target (see DEVELOPER_GUIDE.md's "GitHub Integration"
           # section). The device-flow relay endpoints are relative paths since
@@ -50,9 +53,32 @@ jobs:
           NEXT_PUBLIC_GITHUB_DEVICE_CODE_ENDPOINT: ${{ vars.NEXT_PUBLIC_GITHUB_DEVICE_CODE_ENDPOINT }}
           NEXT_PUBLIC_GITHUB_DEVICE_TOKEN_ENDPOINT: ${{ vars.NEXT_PUBLIC_GITHUB_DEVICE_TOKEN_ENDPOINT }}
 
-      - name: Prepare artifact directory
+      # One archive serves every host: public/config.json ships `readOnly: false`, and
+      # Plots' fetch script replaces it with `true`. -p tags only, because the config.json
+      # code lives on main and release/no-parallel runs this same file without it.
+      - name: Check runtime config support
+        if: endsWith(steps.version.outputs.VERSION, '-p')
         run: |
-          cp -r out release-artifact
+          node -e "
+            const info = require('./out/build-info.json'), config = require('./out/config.json');
+            if (info.runtimeConfig !== true || config.readOnly !== false) {
+              console.error('Not a configurable editor build:', info, config);
+              process.exit(1);
+            }"
+
+      # A build made for /scxml-editor only works from a folder of that name, so it is
+      # packed inside one: unzip, serve the unzipped folder, open /scxml-editor/.
+      - name: Prepare artifact directory
+        id: artifact
+        run: |
+          mkdir release-artifact
+          if grep -q '"/scxml-editor/_next/' out/index.html; then
+            cp -r out release-artifact/scxml-editor
+            echo "OPEN_PATH=/scxml-editor/" >> "$GITHUB_OUTPUT"
+          else
+            cp -r out/. release-artifact/
+            echo "OPEN_PATH=/" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Create start instructions
         run: |
@@ -69,6 +95,8 @@ jobs:
           npx serve .
           ```
 
+          Then open http://localhost:3000${{ steps.artifact.outputs.OPEN_PATH }}
+
           Or deploy the folder contents to any static host (Netlify, S3, GitHub Pages, nginx).
           EOF
 
@@ -82,33 +110,6 @@ jobs:
         run: |
           sha256sum "scxml-editor-${{ steps.version.outputs.VERSION }}.zip" > "scxml-editor-${{ steps.version.outputs.VERSION }}.zip.sha256"
           echo "SHA256=$(cut -d ' ' -f1 "scxml-editor-${{ steps.version.outputs.VERSION }}.zip.sha256")" >> "$GITHUB_OUTPUT"
-
-      # Read-only viewer for Plots, built from the same commit with the read-only flag
-      # compiled in and served under /scxml-editor. -p tags only: the read-only code
-      # lives on main, and release/no-parallel (which runs this same file) would
-      # otherwise produce an editable build named "viewer". Plots pins this archive
-      # by version + SHA256 and checks its build-info.json (variant "viewer").
-      # Never move these env vars into a .env file: every build would turn read-only.
-      - name: Build read-only viewer (Plots)
-        if: endsWith(steps.version.outputs.VERSION, '-p')
-        run: npm run build
-        env:
-          NEXT_TELEMETRY_DISABLED: 1
-          NEXT_PUBLIC_APP_VERSION: ${{ steps.version.outputs.VERSION }}
-          NEXT_PUBLIC_SCXML_READ_ONLY: "true"
-          SCXML_EDITOR_BASE_PATH: /scxml-editor
-
-      - name: Package read-only viewer
-        id: viewer
-        if: endsWith(steps.version.outputs.VERSION, '-p')
-        run: |
-          ARCHIVE="scxml-viewer-${{ steps.version.outputs.VERSION }}-r.tar.gz"
-          # Fail rather than publish a viewer that isn't one.
-          node -e "const b=require('./out/build-info.json'); if (b.variant!=='viewer'||b.readOnly!==true) { console.error(b); process.exit(1) }"
-          tar -czf "$ARCHIVE" -C out .
-          sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
-          echo "ARCHIVE=$ARCHIVE" >> "$GITHUB_OUTPUT"
-          echo "SHA256=$(cut -d ' ' -f1 "$ARCHIVE.sha256")" >> "$GITHUB_OUTPUT"
 
       - name: Generate changelog
         run: |
@@ -128,17 +129,17 @@ jobs:
           unzip scxml-editor-${{ steps.version.outputs.VERSION }}.zip
           python3 -m http.server 3000
           ```
-          Or deploy the folder to any static host (Netlify, S3, GitHub Pages, nginx).
+          Then open http://localhost:3000${{ steps.artifact.outputs.OPEN_PATH }}, or deploy the folder to any static host (Netlify, S3, GitHub Pages, nginx).
 
           EOF
-          if [ -n "${{ steps.viewer.outputs.ARCHIVE }}" ]; then
+          if [[ "${{ steps.version.outputs.VERSION }}" == *-p ]]; then
             cat >> release-notes.md << 'EOF'
-          ### Read-only viewer (for Plots)
+          ### Use in Plots
 
-          `${{ steps.viewer.outputs.ARCHIVE }}` is the read-only build Plots embeds (toolbar label `${{ steps.version.outputs.VERSION }}-r`). To use it, pin it in Plots' `scxml-viewer.json`:
+          Plots shows this same build read-only. To use it, pin it in Plots' `scxml-viewer.json`:
 
           ```json
-          { "version": "${{ steps.version.outputs.VERSION }}", "sha256": "${{ steps.viewer.outputs.SHA256 }}" }
+          { "version": "${{ steps.version.outputs.VERSION }}", "sha256": "${{ steps.checksum.outputs.SHA256 }}" }
           ```
 
           EOF
@@ -151,12 +152,8 @@ jobs:
           tag_name: ${{ steps.version.outputs.VERSION }}
           name: "SCXML Visual Editor ${{ steps.version.outputs.VERSION }}"
           body_path: release-notes.md
-          # The viewer globs match nothing on non -p tags, which only logs a warning
-          # (fail_on_unmatched_files defaults to false).
           files: |
             scxml-editor-${{ steps.version.outputs.VERSION }}.zip
             scxml-editor-${{ steps.version.outputs.VERSION }}.zip.sha256
-            scxml-viewer-*-r.tar.gz
-            scxml-viewer-*-r.tar.gz.sha256
           draft: false
           prerelease: ${{ contains(steps.version.outputs.VERSION, '-') }}

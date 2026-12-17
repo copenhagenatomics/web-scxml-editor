@@ -17,7 +17,7 @@ A static export requires no server process alongside LoopControl on each device,
 
 ### Constraints
 - No server-side rendering, API routes, or server-side secrets are possible — anything server-like (the GitHub OAuth relay) must be a separate, independently-deployed service.
-- `NEXT_PUBLIC_*` env vars are baked in at **build time** — cannot be reconfigured per-deployment without a rebuild.
+- `NEXT_PUBLIC_*` env vars are baked in at **build time** — cannot be reconfigured per-deployment without a rebuild. The one setting that is read at runtime is `readOnly` in `config.json` (`configuration.md` #5).
 - Embedding detection (`window.self !== window.top`) must be deferred to a `useEffect`, never checked during render, because the statically-exported HTML is built with no `window` object present.
 
 ### Alternatives

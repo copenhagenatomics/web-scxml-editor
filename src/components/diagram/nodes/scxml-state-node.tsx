@@ -19,7 +19,7 @@ import { isTimerGeneratedActionString } from '@/lib/utils/time-transition';
 import { MAX_ANCHORS_PER_SIDE } from '@/lib/converters/converter-modules/visual-metadata';
 import { useHostAPIStore } from '@/stores/host-api-store';
 import { parseHandleId } from '@/lib/layout/edge-obstacle-utils';
-import { isReadOnlyBuild } from '@/lib/read-only';
+import { isReadOnly } from '@/lib/runtime-config';
 import {
   ANCHOR_IN_USE_MESSAGE,
   LAST_ANCHOR_MESSAGE,
@@ -108,11 +108,11 @@ const HANDLE_SIDE_POSITION: Record<HandleSideName, Position> = {
   right: Position.Right,
 };
 
-// In the read-only build the handles stay mounted at the same size (edges attach to
+// In the read-only viewer the handles stay mounted at the same size (edges attach to
 // them, and React Flow measures edge endpoints from their box) but are invisible:
-// the dots only invite connecting, which that build doesn't allow.
-const HANDLE_CLASS = `!bg-slate-500 !border-white !w-4 !h-4 !border-2 ${
-  isReadOnlyBuild() ? '!opacity-0 !pointer-events-none' : 'hover:!bg-blue-500 transition-colors'
+// the dots only invite connecting, which the viewer doesn't allow.
+const getHandleClass = () => `!bg-slate-500 !border-white !w-4 !h-4 !border-2 ${
+  isReadOnly() ? '!opacity-0 !pointer-events-none' : 'hover:!bg-blue-500 transition-colors'
 }`;
 
 // Border-proximity margin (px) for the shift-click "add anchor" zone —
@@ -640,14 +640,14 @@ export const SCXMLStateNode = memo<NodeProps<SCXMLStateNodeData>>(
                     position={HANDLE_SIDE_POSITION[side]}
                     id={id}
                     style={style}
-                    className={HANDLE_CLASS}
+                    className={getHandleClass()}
                   />
                   <Handle
                     type='source'
                     position={HANDLE_SIDE_POSITION[side]}
                     id={id}
                     style={style}
-                    className={HANDLE_CLASS}
+                    className={getHandleClass()}
                   />
                 </React.Fragment>
               );

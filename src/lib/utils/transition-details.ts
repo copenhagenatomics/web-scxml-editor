@@ -1,6 +1,6 @@
 /**
  * Read-only lookup of a transition's executable content, for the view-only
- * Transition panel of the read-only viewer build.
+ * Transition panel of the read-only viewer.
  *
  * Edge data only carries a transition's <log> actions (convertTransitionActions),
  * so the viewer reads the transition element itself from the SCXML source. The

@@ -276,7 +276,7 @@ describe('useDraftAutosave', () => {
     });
   });
 
-  describe('disabled (read-only viewer build)', () => {
+  describe('disabled (read-only viewer)', () => {
     it('never writes a draft, even for content that differs from the baseline', () => {
       renderHook(() => useDraftAutosave({ enabled: false }));
       load(BASE);

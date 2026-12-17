@@ -57,8 +57,8 @@ interface StateActionsPanelProps {
   onApply: (entryActions: string[], exitActions: string[]) => void;
   onApplyReactions: (actions: InternalEventActionRow[]) => void;
   /**
-   * View-only (the read-only viewer build): shows the onentry / onexit / event
-   * reactions lists and the Initial/Final state, with no way to add, edit, paste,
+   * View-only (the read-only viewer): shows the onentry / onexit / event
+   * reactions lists and the Initial state, with no way to add, edit, paste,
    * copy, delete, reorder or toggle anything.
    */
   readOnly?: boolean;

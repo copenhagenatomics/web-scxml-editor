@@ -101,7 +101,7 @@ import { expandWrapperPositionChanges } from '@/lib/layout/parallel-group-drag';
 import { resolveEnhancedNodePosition } from '@/lib/utils/resolve-enhanced-node-position';
 import { changedItems, syncThisChannels, thisChannelRefsIn } from '@/lib/utils/sync-this-channels';
 import { parseAssignActionString } from '@/lib/utils/action-string';
-import { isReadOnlyBuild } from '@/lib/read-only';
+import { isReadOnly } from '@/lib/runtime-config';
 
 // ==================== TYPES & INTERFACES ====================
 /**
@@ -121,10 +121,6 @@ interface VisualDiagramProps {
 }
 
 // ==================== CONSTANTS ====================
-// Read-only viewer build (src/lib/read-only.ts): pan, zoom and drill-down only. Nodes
-// and edges get no edit callbacks (the node/edge components hide each control whose
-// callback is missing), clicks open no panels, and editing shortcuts aren't bound.
-const READ_ONLY = isReadOnlyBuild();
 
 // Custom node types for SCXML elements
 const nodeTypes: NodeTypes = {
@@ -204,6 +200,9 @@ const initialEdges: Edge[] = [
 ];
 
 // ==================== MAIN COMPONENT ====================
+// Read-only viewer (isReadOnly(), src/lib/runtime-config.ts): pan, zoom and drill-down
+// only. Nodes and edges get no edit callbacks (the node/edge components hide each control
+// whose callback is missing), clicks open view-only panels, and editing shortcuts aren't bound.
 const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
   scxmlContent,
   onNodeChange,
@@ -1304,7 +1303,7 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
             const newStates = new Set(prev);
 
             // If Ctrl (or Cmd on Mac) is pressed, allow multi-select
-            const isMultiSelect = !READ_ONLY && (event?.ctrlKey || event?.metaKey);
+            const isMultiSelect = !isReadOnly() && (event?.ctrlKey || event?.metaKey);
 
             if (isMultiSelect) {
               // Toggle selection when Ctrl is held
@@ -1959,7 +1958,7 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
 
       // Check if Shift key is pressed and edge is already selected - add waypoint.
       // The read-only viewer never edits waypoints: a click only opens the view-only panel.
-      if (!READ_ONLY && event.shiftKey && selectedTransitions.has(edge.id)) {
+      if (!isReadOnly() && event.shiftKey && selectedTransitions.has(edge.id)) {
         // Get click position in flow coordinates
         const flowPosition = screenToFlowPosition({
           x: event.clientX,
@@ -2107,7 +2106,7 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
             // need delete, text-edit and resize callbacks (no visual styles
             // or label wiring)
             if (node.type === 'scxmlNote') {
-              if (READ_ONLY) return node;
+              if (isReadOnly()) return node;
               return {
                 ...node,
                 data: {
@@ -2197,7 +2196,7 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
                 node.data?.isHistoryWrapper
                   ? nodeUpdate.style?.height || (node.data as any).height
                   : visualMetadata?.layout?.height ?? nodeUpdate.style?.height,
-              ...(READ_ONLY
+              ...(isReadOnly()
                 ? {}
                 : {
                     onLabelChange: (newLabel: string) =>
@@ -2329,7 +2328,7 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
                 offset: pathOptions.offset,
                 labelOffsetX: pathOptions.labelOffsetX,
                 labelOffsetY: pathOptions.labelOffsetY,
-                ...(READ_ONLY
+                ...(isReadOnly()
                   ? {}
                   : {
                       onWaypointDrag: handleWaypointDrag,
@@ -3415,7 +3414,7 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
 
   // Handle keyboard events for edge deletion
   React.useEffect(() => {
-    if (READ_ONLY) return;
+    if (isReadOnly()) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Delete' && !activePanel && selectedTransitions.size > 0) {
         event.preventDefault();
@@ -3436,7 +3435,7 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
   // Handle Ctrl/Cmd+C / Ctrl/Cmd+V for copy/paste of selected states
   React.useEffect(() => {
     // Paste inserts states; cut deletes them.
-    if (READ_ONLY) return;
+    if (isReadOnly()) return;
     const isTextInputFocused = () => {
       const el = document.activeElement;
       if (!el) return false;
@@ -3524,7 +3523,7 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
             onNodeDoubleClick={(event, node) => {
               event.stopPropagation();
               // Double-click starts a rename / note text edit.
-              if (READ_ONLY) return;
+              if (isReadOnly()) return;
               const nodeElement = nodes.find((n) => n.id === node.id);
               if (
                 nodeElement?.data?.onLabelChange ||
@@ -3570,15 +3569,15 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
             minZoom={0.2}
             maxZoom={4}
             defaultViewport={{ x: 0, y: 0, zoom: 0.8 }}
-            nodesDraggable={!READ_ONLY}
-            nodesConnectable={!READ_ONLY}
-            elementsSelectable={!READ_ONLY}
-            deleteKeyCode={READ_ONLY || activePanel === 'validation' ? null : ['Delete']}
+            nodesDraggable={!isReadOnly()}
+            nodesConnectable={!isReadOnly()}
+            elementsSelectable={!isReadOnly()}
+            deleteKeyCode={isReadOnly() || activePanel === 'validation' ? null : ['Delete']}
             connectionLineType={ConnectionLineType.SmoothStep}
             connectionMode={ConnectionMode.Loose}
             connectionRadius={2}
             reconnectRadius={20}
-            edgesUpdatable={!READ_ONLY}
+            edgesUpdatable={!isReadOnly()}
             edgesFocusable={true}
             elevateEdgesOnSelect={true}
             elevateNodesOnSelect={false}
@@ -3587,7 +3586,7 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
             panOnScroll={false}
             panOnDrag={true}
             zoomOnDoubleClick={false}
-            selectionKeyCode={READ_ONLY ? null : ['Control', 'Meta']}
+            selectionKeyCode={isReadOnly() ? null : ['Control', 'Meta']}
           >
             {/* Global SVG definitions for arrows */}
             <svg style={{ position: 'absolute', width: 0, height: 0 }}>
@@ -3627,9 +3626,9 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
               showZoom={true}
               showFitView={true}
               // The lock toggle would switch dragging/connecting/selecting back on.
-              showInteractive={!READ_ONLY}
+              showInteractive={!isReadOnly()}
             >
-              {!READ_ONLY && (
+              {!isReadOnly() && (
                 <>
                   <ControlButton
                     onClick={handleAddRootState}
@@ -3664,7 +3663,7 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
             message={connectionBlockedMessage}
             onDismiss={() => setConnectionBlockedMessage(null)}
           />
-          {!READ_ONLY && activeStates.size >= 1 && (
+          {!isReadOnly() && activeStates.size >= 1 && (
             <MultiSelectToolbar
               count={activeStates.size}
               onCopy={handleCopySelection}
@@ -3680,7 +3679,7 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
       </div>
 
       {/* Transition panel */}
-      {selectedEdgeForEdit && activePanel === 'transition' && READ_ONLY && (
+      {selectedEdgeForEdit && activePanel === 'transition' && isReadOnly() && (
         <TransitionViewPanel
           key={selectedEdgeForEdit.id}
           edgeId={selectedEdgeForEdit.id}
@@ -3697,7 +3696,7 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
           }}
         />
       )}
-      {selectedEdgeForEdit && activePanel === 'transition' && !READ_ONLY && (
+      {selectedEdgeForEdit && activePanel === 'transition' && !isReadOnly() && (
         <TransitionPanel
           key={selectedEdgeForEdit.id}
           edgeId={selectedEdgeForEdit.id}
@@ -3752,7 +3751,7 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
             handleNodeInternalEventsChange(selectedStateForActions.id, actions);
           }
         }}
-        readOnly={READ_ONLY}
+        readOnly={isReadOnly()}
       />
     </div>
   );

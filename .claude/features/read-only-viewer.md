@@ -1,48 +1,52 @@
-# Feature: Read-Only Viewer Build
+# Feature: Read-Only Viewer
 
 ## Purpose
 
-A second build of this app that only displays an SCXML document (diagram and code) and can't change it, for embedding in Plots (Copenhagen Atomics' machine monitoring web app). Plots shows a machine's SCXML on its System Info page and must never let a viewer edit it.
+A mode of this app that only displays an SCXML document (diagram and code) and can't change it, for embedding in Plots (Copenhagen Atomics' machine monitoring web app). Plots shows a machine's SCXML on its System Info page and must never let a viewer edit it. It is the same build as the editor: the `config.json` served next to it decides.
 
 ## User behavior
 
 - The host (Plots) pushes the document with `ScxmlEditorAPI.loadScxml(xml)`, as LoopControl does. With nothing pushed, the viewer shows "No SCXML loaded" instead of the Welcome screen (no upload, no create-new).
 - Users can switch between the Visual and Code tabs, pan, zoom, fit view, use the minimap, drill into states that have children (and back out via the breadcrumb), hover a transition for its event/condition tooltip, click a state to see its State Actions panel (onentry, onexit and event reactions, plus whether it is an Initial / Final state) view-only, click a transition to see its event, condition and actions in a view-only Transition panel, open the Validation panel, and download (clean SCXML, SCXML with visual data, PDF).
 - Nothing edits: no dragging, connecting, reconnecting, resizing, renaming, deleting, adding states or notes, waypoints, anchors, copy/cut/paste, undo/redo, typing in the code editor, validation one-click fixes, or side panels (config, channel mapping, events, GitHub).
-- The theme follows the host's `?theme=dark|light` URL param (falling back to the system preference). There is no theme toggle.
+- The theme follows the host's `?theme=dark|light` URL param, which Plots always passes. There is no theme toggle.
+- If `config.json` can't be loaded or is invalid, the app opens read-only with a banner saying so and a Reload button. In an editor deployment (LoopControl) that banner is the only sign of what went wrong.
 
 ## UI behavior
 
-- Toolbar: no undo/redo, GitHub button, Upload menu item, tips popover or theme toggle. The validation badge, the ⋮ menu (minus Upload), host-registered commands and the version label remain.
+- Toolbar: no undo/redo, GitHub button, Upload menu item, tips popover, theme toggle or host-registered commands. The validation badge, the ⋮ menu (minus Upload) and the version label remain (tooltip "SCXML Viewer …").
 - Canvas: no "S"/"N" (Add State / Add Note) or interactive-lock control buttons. Connection-handle dots are invisible. Simple states have no "+ add children" button; only states with children keep the navigate-into button.
 - Clicking a state selects it and opens the State Actions panel with `readOnly`: rows only (no reorder grip, copy/delete buttons or click-to-edit), no Add / Paste buttons, Initial / Final State shown as disabled checkboxes without their "why it's blocked" tooltips, and "No actions." / "No reactions." empty states. Ctrl/Cmd+click is a plain click (no multi-select).
 - Clicking a transition opens `TransitionViewPanel` (`transition-view-panel.tsx`) instead of the editing `TransitionPanel`. It shows source → target, the event (an "after X" time event reconstructed from the source state's onentry `<send>`, as the editor shows it), the condition ("—" when absent), and the transition's executable content in document order (log, assign, send with its "after X" delay, cancel, raise; any other element such as `<if>` by tag name and key attribute), or "No actions.". There is no text field and no Save button, only Close. Shift+click never adds a waypoint.
 
 ## Internal architecture
 
-- **One build-time switch**: `isReadOnlyBuild()` (`src/lib/read-only.ts`) returns `process.env.NEXT_PUBLIC_SCXML_READ_ONLY === 'true'`. Next.js inlines the value into the static bundle, so the read-only build has no runtime way back to editing (see `decisions/configuration.md` #5). Modules that use it at module scope (`page.tsx`, `visual-diagram.tsx` as `READ_ONLY`; `scxml-state-node.tsx` as `HANDLE_CLASS`) read it once at load.
+- **One switch, loaded at startup**: an inline script in `layout.tsx` (`runtimeConfigScript`) requests `<basePath>/config.json` with `no-store` while the bundle downloads, so waiting for it normally adds no visible delay. `RuntimeConfigGate` (`src/app/_components/runtime-config-gate.tsx`) wraps the whole app in `page.tsx`, shows the loading spinner until the file has arrived (5 s at most), stores the result and only then mounts anything. Everything else calls `isReadOnly()` (`src/lib/runtime-config.ts`) while rendering or in handlers. It must never be called at module level, where the file hasn't arrived yet and the answer is always `true`.
+- **Fallback**: only a literal boolean `readOnly` counts. A missing file, an error, a timeout, an HTML page or `"false"` as a string all give read-only with `loadFailed`, which shows `ConfigErrorBanner`.
+- **Host calls during the wait**: hosts must go through `onReady`, which the pre-ready stub queues. The stub's `loadScxml` drops the document. LoopControl and Plots both use `onReady`. The 3 s wait for the host's document (`use-initial-load.ts`) starts after the gate.
+- **No host commands (`use-host-api-bridge.ts`)**: `registerCommand` is ignored in read-only, queued calls included. LoopControl's Apply sends `getConfigValues()`, which is empty without the side panels, and LoopControl would then remove the machine's config overrides.
 - **Content guard (`page.tsx`)**: `handleContentChange` returns immediately, and `handleSCXMLChangeFromDiagram` drops every change except `'layout-init'`. The diagram's automatic first layout still writes `viz:xywh` back, because rendering expects it, and it becomes the clean baseline as in any build (`draft-autosave.md`). Validation fixes route through `handleSCXMLChangeFromDiagram` with `'property'`, so they are refused too; `onApplyValidationFix` is also passed as `undefined` so the panel doesn't offer them.
 - **Edit surfaces not rendered** (not just disabled): Welcome screen, file input, `UndoRedoControls` (which owns the Ctrl+Z/Y listener), GitHub button, Upload item, `SidePanels` (in both panes), `TipsPopover`, `ThemeToggle`, Add State/Note control buttons, `MultiSelectToolbar`.
-- **Diagram (`visual-diagram.tsx`)**: nodes and edges are built without edit callbacks (`onLabelChange`, `onStateTypeChange`, `onActionsChange`, `onDelete`, `onResize`, `onAddAnchor`, `onRemoveAnchor`, `onTextChange`, `onWaypoint*`). The node and edge components already hide each control whose callback is missing. ReactFlow gets `nodesDraggable`/`nodesConnectable`/`elementsSelectable`/`edgesUpdatable` = false, `deleteKeyCode` and `selectionKeyCode` = null, and `showInteractive={false}` (the lock toggle would otherwise switch those back on inside ReactFlow's own store). `handleStateClick` still opens the State Actions panel but ignores Ctrl/Cmd (no multi-select), and the panel gets `readOnly={READ_ONLY}`. Its checkboxes get no `onChange` at all in read-only, not just `disabled`. `handleEdgeClick` skips the Shift+click waypoint branch and otherwise selects the edge and opens the transition panel as usual, which renders `TransitionViewPanel` when `READ_ONLY` (no `onApply` exists on it). Edge data only carries a transition's `<log>` actions, so the panel reads the transition element from the source with `getTransitionActions` (`src/lib/utils/transition-details.ts`): the `-idx{N}` edge-id suffix is the index among the source state's direct `<transition>` children. `onNodeDoubleClick` returns early; the Delete and copy/cut/paste window listeners aren't installed.
+- **Diagram (`visual-diagram.tsx`)**: nodes and edges are built without edit callbacks (`onLabelChange`, `onStateTypeChange`, `onActionsChange`, `onDelete`, `onResize`, `onAddAnchor`, `onRemoveAnchor`, `onTextChange`, `onWaypoint*`). The node and edge components already hide each control whose callback is missing. ReactFlow gets `nodesDraggable`/`nodesConnectable`/`elementsSelectable`/`edgesUpdatable` = false, `deleteKeyCode` and `selectionKeyCode` = null, and `showInteractive={false}` (the lock toggle would otherwise switch those back on inside ReactFlow's own store). `handleStateClick` still opens the State Actions panel but ignores Ctrl/Cmd (no multi-select), and the panel gets `readOnly={isReadOnly()}`. Its checkboxes get no `onChange` at all in read-only, not just `disabled`. `handleEdgeClick` skips the Shift+click waypoint branch and otherwise selects the edge and opens the transition panel as usual, which renders `TransitionViewPanel` when `isReadOnly()` (no `onApply` exists on it). Edge data only carries a transition's `<log>` actions, so the panel reads the transition element from the source with `getTransitionActions` (`src/lib/utils/transition-details.ts`): the `-idx{N}` edge-id suffix is the index among the source state's direct `<transition>` children. `onNodeDoubleClick` returns early; the Delete and copy/cut/paste window listeners aren't installed.
 - **Navigation (`use-hierarchy-navigation.ts`)**: `onNavigateInto` is set only for states with children.
 - **Code editor**: `XMLEditor` gets `readOnly`. Its whole-document paste normalization calls `editor.executeEdits`, which Monaco's `readOnly` option does not block, so it checks `readOnlyRef` first.
 - **Draft autosave**: `useDraftAutosave({ enabled: false })` installs nothing (no storage, banner or leave-page prompt).
-- **Theme**: `layout.tsx` embeds `themeInitScript(isReadOnlyBuild())` (`src/lib/theme/theme-init-script.ts`). The read-only variant reads `?theme=` and never touches localStorage, which belongs to the host's origin there. `<Analytics />` isn't rendered in the read-only build.
-- **Build and release**: the viewer is built with `NEXT_PUBLIC_SCXML_READ_ONLY=true` and `SCXML_EDITOR_BASE_PATH=/scxml-editor` (`next.config.ts` `basePath`), set only for that one build command, never in a `.env` file (Next loads those into every build). The real artifact comes from `release.yml`: every `-p` tag also publishes `scxml-viewer-<tag>-r.tar.gz` + `.sha256` (see `workflows/release-process.md`). Plots pins one of those by version and SHA256 in its `scxml-viewer.json`, and its `prebuild` script downloads, verifies and unpacks it into `public/scxml-editor/` (git-ignored there). Plots serves it same-origin, which the host API's direct `iframe.contentWindow.ScxmlEditorAPI` access requires, and the files are baked into Plots' Docker image, so offline on-prem sites work.
-- **Telling the variants apart**: both builds of a release share the tag as `version`. `next.config.ts` makes the toolbar label `<tag>-r` for the viewer (tooltip "SCXML Viewer …") and writes `public/build-info.json` (`version`, `label`, `variant: "viewer" | "editor"`, `readOnly`, `commit`), exported as `/build-info.json`. The release workflow and Plots' fetch script both refuse a "viewer" whose `build-info.json` doesn't say `variant: "viewer"`, `readOnly: true`.
-- **Local testing**: `deploy-plots.ps1` (`npm run deploy:plots`) builds the working tree the same way, removes both env vars again, and copies `out/` into `<Plots>/public/scxml-editor/`. For unreleased changes only; never commit that output in Plots.
+- **Theme**: the theme script can't wait for `config.json`, so it is the same in both modes: `?theme=`, else the persisted choice, else the system preference (`src/lib/theme/theme-init-script.ts`). It never writes localStorage, which belongs to Plots there. `<Analytics />` is rendered by the gate, so not at all in read-only.
+- **Build and release**: `release.yml` builds once per tag with `SCXML_EDITOR_BASE_PATH=/scxml-editor` (`next.config.ts` `basePath`), the path both LoopControl and Plots serve it under, and packs it in a `scxml-editor/` folder inside `scxml-editor-<tag>.zip` with `config.json` saying `false`. Plots pins a `-p` release by version and SHA256 in its `scxml-viewer.json`; its `prebuild` script downloads, verifies and unpacks it into `public/scxml-editor/` (git-ignored there) and writes `{ "readOnly": true }`. Plots serves it same-origin, which the host API's direct `iframe.contentWindow.ScxmlEditorAPI` access requires, and the files are baked into Plots' Docker image, so offline on-prem sites work.
+- **`build-info.json`**: `next.config.ts` writes `version`, `runtimeConfig: true` and `commit` into `public/` (git-ignored). Plots refuses a release without `runtimeConfig`, because an older build ignores `config.json` and stays editable.
+- **Local testing**: `deploy-plots.ps1` (`npm run deploy:plots`) builds the working tree, copies `out/` into `<Plots>/public/scxml-editor/` and writes the read-only `config.json`. For unreleased changes only; never commit that output in Plots. To try the mode in `npm run dev`, set `readOnly` to `true` in `public/config.json` and don't commit it.
 
 ## Relevant components
 
-`src/app/page.tsx`, `src/app/layout.tsx`, `src/app/_components/code-editor-pane.tsx`, `src/app/_components/visual-editor-pane.tsx`, `src/components/layout/two-tab-layout.tsx`, `src/components/diagram/visual-diagram.tsx`, `src/components/diagram/transition-view-panel.tsx`, `src/components/diagram/nodes/scxml-state-node.tsx`, `src/components/editor/xml-editor.tsx`.
+`src/app/page.tsx`, `src/app/layout.tsx`, `src/app/_components/runtime-config-gate.tsx`, `src/app/_components/config-error-banner.tsx`, `src/app/_components/code-editor-pane.tsx`, `src/app/_components/visual-editor-pane.tsx`, `src/components/layout/two-tab-layout.tsx`, `src/components/diagram/visual-diagram.tsx`, `src/components/diagram/transition-view-panel.tsx`, `src/components/diagram/nodes/scxml-state-node.tsx`, `src/components/editor/xml-editor.tsx`.
 
 ## Relevant state/store
 
-No store. The flag is a build-time constant, deliberately not a Zustand field that something could set at runtime.
+No store. The loaded config is a module variable in `runtime-config.ts`, set once by the gate, deliberately not a Zustand field that something could change later.
 
 ## Relevant utilities
 
-`src/lib/read-only.ts`, `src/lib/theme/theme-init-script.ts`, `src/lib/utils/transition-details.ts` (`getTransitionActions`), `src/hooks/use-hierarchy-navigation.ts`.
+`src/lib/runtime-config.ts`, `src/lib/theme/theme-init-script.ts`, `src/lib/utils/transition-details.ts` (`getTransitionActions`), `src/hooks/use-hierarchy-navigation.ts`.
 
 ## SCXML behavior
 
@@ -55,23 +59,23 @@ Unchanged. The Validation panel and badge work as in the editor, without one-cli
 ## Related features
 
 - `host-api-embedding.md`: the viewer is fed through the same `window.ScxmlEditorAPI`.
-- `draft-autosave.md`: disabled in this build.
-- `theme-and-appearance.md`: host-driven theme in this build.
+- `draft-autosave.md`: disabled in this mode.
+- `theme-and-appearance.md`: host-driven theme in this mode.
 - `hierarchy-navigation.md`, `zoom-pan-controls.md`: the interactions that stay available.
 
 ## Related files
 
-See Relevant components and utilities, plus `.github/workflows/release.yml` (viewer build and archive), `deploy-plots.ps1`, `next.config.ts` (`basePath`, `-r` label, `build-info.json`), `package.json` (`deploy:plots`), `.env.local.example` (the "never in .env" note).
+See Relevant components and utilities, plus `public/config.json`, `.github/workflows/release.yml`, `deploy-plots.ps1`, `next.config.ts` (`basePath`, `build-info.json`), `package.json` (`deploy:plots`), `.env.local.example` (the "never in .env" note).
 
 ## Tests
 
-`src/lib/read-only.test.ts` (flag parsing), `src/components/ui/state-actions-panel.test.tsx` ("read-only" section: rows listed, no controls, row clicks open no form, disabled Initial/Final), `src/lib/theme/theme-init-script.test.ts` (both variants), `src/app/_hooks/use-draft-autosave.test.ts` ("disabled" section), `src/components/diagram/nodes/scxml-state-node.test.tsx` ("read-only viewer": no controls without callbacks, invisible same-size handles), `src/hooks/use-hierarchy-navigation.test.ts`, `src/lib/utils/transition-details.test.ts` (action order and formatting, direct-children indexing, null cases). `TransitionViewPanel` is presentational and has no RTL test, per `project/coding-rules.md`. Not automated: the `page.tsx` content guard, the toolbar, and the ReactFlow props in `visual-diagram.tsx` (no component test renders `page.tsx` or the full diagram). Those need the manual check in a browser.
+`src/lib/runtime-config.test.ts` (loading, every fallback case, nothing taken from the URL), `src/app/_components/runtime-config-gate.test.tsx` (nothing mounts early, analytics), `src/app/_hooks/use-host-api-bridge.test.ts` ("host commands" section), `src/components/ui/state-actions-panel.test.tsx` ("read-only" section: rows listed, no controls, row clicks open no form, disabled Initial/Final), `src/lib/theme/theme-init-script.test.ts` (order of preference), `src/app/_hooks/use-draft-autosave.test.ts` ("disabled" section), `src/components/diagram/nodes/scxml-state-node.test.tsx` ("read-only viewer": no controls without callbacks, invisible same-size handles), `src/hooks/use-hierarchy-navigation.test.ts`, `src/lib/utils/transition-details.test.ts` (action order and formatting, direct-children indexing, null cases). `TransitionViewPanel` is presentational and has no RTL test, per `project/coding-rules.md`. `vitest.setup.ts` sets the editor mode for all tests; a read-only test calls `setRuntimeConfig` and resets it. Not automated: the `page.tsx` content guard, the toolbar, and the ReactFlow props in `visual-diagram.tsx` (no component test renders `page.tsx` or the full diagram). Those need the manual check in a browser.
 
 ## Known limitations
 
 - It's a UI guarantee, not a security boundary: someone editing the running page with devtools can change what their own tab shows. That's acceptable because the viewer has no write path (no drafts, no GitHub, no host save call); the host must simply never add one.
-- Host-registered commands still render, so a host could add a command that writes. Plots registers none.
-- The edit code is still in the bundle (gated by the compiled-in constant), so the build is not smaller than the editor's.
+- Whoever can change the files Plots serves can switch editing on by editing `config.json`.
+- The edit code is still in the bundle (it is the same build).
 
 ## Important edge cases
 
@@ -80,12 +84,13 @@ See Relevant components and utilities, plus `.github/workflows/release.yml` (vie
 
 ## Things that must NOT be changed
 
-- Don't make read-only a runtime switch (URL param, host API method, stored setting). See `decisions/configuration.md` #5.
-- Don't drop `showInteractive={!READ_ONLY}`: the lock toggle re-enables dragging, connecting and selection inside ReactFlow's store, regardless of the props.
-- Don't remove the env-var cleanup in `deploy-plots.ps1`: if the script is dot-sourced, a later `deploy.ps1` in the same session would otherwise produce a read-only LoopControl build.
-- Don't put `NEXT_PUBLIC_SCXML_READ_ONLY` or `SCXML_EDITOR_BASE_PATH` in any `.env*` file, for the same reason: every local build (`npm run dev`, `deploy.ps1`) would turn into the viewer.
-- Don't drop the `-p` guard on the viewer steps in `release.yml`: `release/no-parallel` runs the same file but has no read-only code, so its "viewer" would be editable.
+- Don't let a visitor influence the mode: no URL param, host API method or stored setting, and no config address taken from the page URL. See `decisions/configuration.md` #5.
+- Don't change the fallback to editable, and don't register host commands in read-only.
+- Don't drop `showInteractive={!isReadOnly()}`: the lock toggle re-enables dragging, connecting and selection inside ReactFlow's store, regardless of the props.
+- Don't build for LoopControl or Plots without `SCXML_EDITOR_BASE_PATH=/scxml-editor`: the app would look for `/config.json`, not find it, and open read-only.
+- Don't put `SCXML_EDITOR_BASE_PATH` in any `.env*` file: `npm run dev` would move to `/scxml-editor`.
+- Don't drop the `-p` guard on the config check in `release.yml`: `release/no-parallel` runs the same file but has no `config.json` code, so the check would fail there.
 
 ## Previous design decisions
 
-A `?readonly=1` URL param was proposed first and rejected because anyone could remove it (or open `/scxml-editor/index.html` directly) and get the full editor. See `decisions/configuration.md` #5.
+A `?readonly=1` URL param was proposed first and rejected because anyone could remove it (or open `/scxml-editor/index.html` directly) and get the full editor. Then the viewer was a separate build with the mode compiled in, until `config.json` replaced it so that a release has one file. See `decisions/configuration.md` #5.

@@ -102,25 +102,29 @@ None found evidenced (e.g. a runtime-configurable endpoint fetched from some dis
 ### Status
 Accepted.
 
-## 5. Read-only mode is a separate build (`NEXT_PUBLIC_SCXML_READ_ONLY`), never a runtime switch
+## 5. Read-only mode comes from a `config.json` next to the build, not from a separate build
 
 ### Context
 Plots embeds this editor to show a machine's SCXML on its System Info page, where it must only display the document. The viewer is served from Plots' own origin (`/scxml-editor/`), so anyone can open it directly or change the iframe's URL.
 
 ### Decision
-The viewer build sets `NEXT_PUBLIC_SCXML_READ_ONLY=true`, inlined into the bundle and read through `isReadOnlyBuild()` (`src/lib/read-only.ts`). There is no URL param, host API method or stored setting that turns it on or off. Every other build leaves it unset. It is set per command, never in a `.env` file: by the viewer step of `release.yml` (the `scxml-viewer-<tag>-r.tar.gz` Plots pins and downloads) and by `deploy-plots.ps1` (local testing). See `features/read-only-viewer.md`.
+One build per release. At startup the app reads `<basePath>/config.json` (`src/lib/runtime-config.ts`) and is the viewer when it says `{ "readOnly": true }`. The release ships `{ "readOnly": false }` (`public/config.json`); Plots' fetch script and `deploy-plots.ps1` replace it with `true`. A missing or invalid file means read-only. No URL param, host API method or stored setting changes the mode or the file's address, which is fixed at build time. See `features/read-only-viewer.md`.
 
 ### Reason
-The developer rejected the first proposal, a `?readonly=1` URL param, because anyone can remove it. With the flag compiled in, the copy Plots serves has no edit mode to switch to. The actual guarantee is still server-side: Plots exposes no route that writes SCXML, so edits made by tampering with the page can't go anywhere.
+It replaces an earlier version of this decision, where the viewer was a second build with `NEXT_PUBLIC_SCXML_READ_ONLY=true` compiled in (`scxml-viewer-<tag>-r.tar.gz`, label `<tag>-r`). The developer wanted one file per release. That version existed because a `?readonly=1` URL param can be removed by anyone; `config.json` is a file only the host's operator controls, so that objection doesn't apply. The actual guarantee is still server-side: Plots exposes no route that writes SCXML.
 
 ### Constraints
-Two artifacts per `-p` release: `scxml-editor-<tag>.zip` (LoopControl) and `scxml-viewer-<tag>-r.tar.gz` (Plots), from the same commit and with the same `version`; the toolbar label (`-r`) and `build-info.json` (`variant`) tell them apart. The viewer build also needs `SCXML_EDITOR_BASE_PATH=/scxml-editor`, because the static export otherwise emits root-relative `/_next/...` paths. Plots used to get the viewer by committing `deploy-plots.ps1` output; that was replaced by downloading a pinned release archive (version + SHA256) at Plots build time, so Plots' repo carries no build output.
+- Whoever can change the files Plots serves can switch editing on, which the compiled-in flag prevented. Accepted, because the viewer has nowhere to save to.
+- The fallback protects against a missing or broken file, not against Plots forgetting to replace it: the shipped file says `false`. Plots' script therefore checks the installed `config.json` and fails the build unless it says `true`.
+- A build from before `config.json` ignores the file and stays editable. `build-info.json` carries `runtimeConfig: true` and Plots refuses a release without it.
+- Read-only must not register host commands. LoopControl's Apply sends `getConfigValues()`, which is empty without the side panels, and LoopControl then removes the machine's config overrides. An editor that fell back to read-only would offer exactly that.
+- `isReadOnly()` is only valid after `RuntimeConfigGate` has loaded the file: call it while rendering or in handlers, never at module level.
 
 ### Alternatives
-`?readonly=1` URL param (rejected, see Reason). A host API `setReadOnly()` call (same problem: the default would still be editable).
+`?readonly=1` URL param (rejected, see Reason). A host API `setReadOnly()` call (same problem: the default would still be editable). A second build (used first, then replaced, see Reason).
 
 ### Evidence
-`src/lib/read-only.ts`, `.github/workflows/release.yml`, `deploy-plots.ps1`, `next.config.ts` (`basePath`, label, `build-info.json`).
+`src/lib/runtime-config.ts`, `src/app/_components/runtime-config-gate.tsx`, `public/config.json`, `.github/workflows/release.yml`, `deploy-plots.ps1`, `next.config.ts` (`basePath`, `build-info.json`).
 
 ### Status
-Accepted.
+Accepted. Supersedes the separate viewer build.

@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import { DM_Sans, Geist_Mono } from 'next/font/google';
-import { Analytics } from '@vercel/analytics/react';
 import { PRE_READY_STUB_SCRIPT } from '@/lib/host-api/pre-ready-stub';
-import { isReadOnlyBuild } from '@/lib/read-only';
+import { runtimeConfigScript } from '@/lib/runtime-config';
 import { themeInitScript } from '@/lib/theme/theme-init-script';
 import './globals.css';
 
@@ -36,11 +35,14 @@ export default function RootLayout({
             called from page.tsx) once the real API is ready. Script source lives in
             src/lib/host-api/pre-ready-stub.ts so tests can execute the same code. */}
         <script dangerouslySetInnerHTML={{ __html: PRE_READY_STUB_SCRIPT }} />
-        {/* Apply the theme before paint to avoid a flash (host-chosen in the read-only build). */}
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript(isReadOnlyBuild()) }} />
+        {/* Request config.json (editor or read-only viewer) while the bundle downloads.
+            RuntimeConfigGate (page.tsx) waits for it. fetch() gets no automatic basePath. */}
+        <script
+          dangerouslySetInnerHTML={{ __html: runtimeConfigScript(process.env.SCXML_EDITOR_BASE_PATH ?? '') }}
+        />
+        {/* Apply the theme before paint to avoid a flash. Can't wait for config.json. */}
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript() }} />
         {children}
-        {/* The read-only build runs inside Plots (incl. offline on-prem sites): no analytics. */}
-        {!isReadOnlyBuild() && <Analytics />}
       </body>
     </html>
   );
