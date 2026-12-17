@@ -30,6 +30,26 @@ const FALLBACK: RuntimeConfig = { readOnly: true, loadFailed: true };
 /** How long to wait for config.json before falling back to read-only. */
 const CONFIG_TIMEOUT_MS = 5000;
 
+// Characters that must not appear literally in a JS string inside an inline <script>:
+// `<`, `>` and `/` could form `</script>` and end the tag early; U+2028/U+2029 are line
+// terminators in older JS engines. The escapes decode to the same characters at runtime.
+// The two separators are built with fromCharCode so no raw one sits in this source file.
+const LINE_SEPARATOR = String.fromCharCode(0x2028);
+const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
+const INLINE_SCRIPT_UNSAFE_CHARS: Record<string, string> = {
+  '<': '\\u003C',
+  '>': '\\u003E',
+  '/': '\\u002F',
+  [LINE_SEPARATOR]: '\\u2028',
+  [PARAGRAPH_SEPARATOR]: '\\u2029',
+};
+const INLINE_SCRIPT_UNSAFE_PATTERN = new RegExp(`[<>/${LINE_SEPARATOR}${PARAGRAPH_SEPARATOR}]`, 'g');
+
+/** Makes a JSON string literal safe to embed in an inline <script>. */
+function escapeForInlineScript(json: string): string {
+  return json.replace(INLINE_SCRIPT_UNSAFE_PATTERN, (ch) => INLINE_SCRIPT_UNSAFE_CHARS[ch]);
+}
+
 // Set once by RuntimeConfigGate, before anything that reads it is mounted.
 let current: RuntimeConfig = FALLBACK;
 
@@ -53,9 +73,12 @@ export function isReadOnly(): boolean {
  * Inline script (embedded by src/app/layout.tsx) that starts the request while the bundle
  * is still downloading, so waiting for it normally adds no visible delay. `no-store`
  * because hosts cache-bust index.html at most, never this file.
+ *
+ * `basePath` is the build-time SCXML_EDITOR_BASE_PATH, not visitor input, but it is still
+ * escaped so no value can close the <script> tag it is embedded in.
  */
 export function runtimeConfigScript(basePath: string): string {
-  const url = JSON.stringify(`${basePath}/config.json`);
+  const url = escapeForInlineScript(JSON.stringify(`${basePath}/config.json`));
   return `(function(){try{var p=fetch(${url},{cache:'no-store',signal:AbortSignal.timeout(${CONFIG_TIMEOUT_MS})}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});p.catch(function(){});window.__SCXML_CONFIG__=p;}catch(e){}})();`;
 }
 
