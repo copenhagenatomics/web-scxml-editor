@@ -102,6 +102,7 @@ import { resolveEnhancedNodePosition } from '@/lib/utils/resolve-enhanced-node-p
 import { changedItems, syncThisChannels, thisChannelRefsIn } from '@/lib/utils/sync-this-channels';
 import { parseAssignActionString } from '@/lib/utils/action-string';
 import { isReadOnly } from '@/lib/runtime-config';
+import { lockNodeDragForViewer } from '@/lib/utils/viewer-node-lock';
 
 // ==================== TYPES & INTERFACES ====================
 /**
@@ -2216,7 +2217,9 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
                   }),
             };
 
-            return nodeUpdate;
+            // The parallel-group wrapper is built with draggable: true, which overrides
+            // nodesDraggable={false} below; the viewer must lock it explicitly.
+            return lockNodeDragForViewer(nodeUpdate, isReadOnly());
           });
 
           // Group by the physical pair of connection points (node+handle), not by
