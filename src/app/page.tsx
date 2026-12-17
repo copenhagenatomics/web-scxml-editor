@@ -20,6 +20,7 @@ import { ConfigErrorBanner } from './_components/config-error-banner';
 import { DraftRestoreBanner } from './_components/draft-restore-banner';
 import { PdfExportOverlay } from './_components/pdf-export-overlay';
 import { RuntimeConfigGate } from './_components/runtime-config-gate';
+import { TreeViewPane } from './_components/tree-view-pane';
 import { VisualEditorPane, type DiagramChangeType } from './_components/visual-editor-pane';
 import { WelcomeScreen } from './_components/welcome-screen';
 import { useContentValidation } from './_hooks/use-content-validation';
@@ -369,6 +370,12 @@ function ScxmlApp() {
                     onSCXMLChange={handleSCXMLChangeFromDiagram}
                     isUpdatingFromHistory={isUpdatingFromHistory}
                     historyActionType={currentHistoryActionType}
+                    onEntriesChange={handleEntriesChange}
+                    onContentChange={handleContentChange}
+                  />
+                }
+                treeView={
+                  <TreeViewPane
                     onEntriesChange={handleEntriesChange}
                     onContentChange={handleContentChange}
                   />

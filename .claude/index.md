@@ -78,6 +78,7 @@ Use this table to route a task to the correct doc(s) **before** reading source c
 |---|---|
 | syncing, "code doesn't match diagram", content flow, debounce | [two-way-sync.md](features/two-way-sync.md) |
 | drilling into a state, breadcrumb, "can't see nested states", navigate up/into, State Path popover | [hierarchy-navigation.md](features/hierarchy-navigation.md), [state-hierarchy-tree.md](features/state-hierarchy-tree.md) |
+| tree view, Tree tab, file-explorer view, "see the whole hierarchy", folder icon in the toolbar | [state-tree-view.md](features/state-tree-view.md) |
 | Ctrl+Z, Ctrl+Y, undo, redo, history, "my change wasn't undoable" | [undo-redo-history.md](features/undo-redo-history.md) |
 | upload, "load a file", drag a file in, create new document, Welcome screen | [file-import-export.md](features/file-import-export.md), [drag-and-drop.md](features/drag-and-drop.md) |
 | download, export, "clean SCXML", strip metadata | [file-import-export.md](features/file-import-export.md), [visual-metadata-namespace.md](features/visual-metadata-namespace.md) |
@@ -127,7 +128,7 @@ If a request doesn't match any row above, check the full alphabetical table belo
 
 ---
 
-## `features/` — full alphabetical registry (40 docs, equal depth)
+## `features/` — full alphabetical registry (41 docs, equal depth)
 
 | File | Feature |
 |---|---|
@@ -157,6 +158,7 @@ If a request doesn't match any row above, check the full alphabetical table belo
 | [scxml-parsing.md](features/scxml-parsing.md) | Hand-rolled syntax checker + fast-xml-parser, distinct from validation |
 | [scxml-serialization.md](features/scxml-serialization.md) | The two independent object-tree/DOM → XML string serializers |
 | [scxml-validation.md](features/scxml-validation.md) | The 16-pass validator pipeline, error surfacing, known gaps |
+| [state-tree-view.md](features/state-tree-view.md) | Read-only, file-explorer-style "Tree" tab showing the whole state hierarchy |
 | [selection.md](features/selection.md) | Single/multi-select, marquee, click/double-click disambiguation |
 | [state-actions-panel.md](features/state-actions-panel.md) | onentry/onexit action editing + internal-event reactions tab |
 | [state-connections-handles.md](features/state-connections-handles.md) | The ReactFlow Handle model (4+ per node, multi-anchor sides via `viz:anchors`) and the connect gesture |
