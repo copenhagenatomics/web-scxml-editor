@@ -515,8 +515,10 @@ export const SCXMLTransitionEdge: React.FC<
         }}
       />
 
-      {/* Render waypoint handles when edge is selected */}
-      {selected && waypoints.length > 0 && (
+      {/* Render waypoint handles when edge is selected and they can be edited. The
+          read-only viewer passes no waypoint callbacks: its edges keep the
+          waypoint-routed path above, but get no grab handles that do nothing. */}
+      {selected && waypoints.length > 0 && onWaypointDrag && (
         <g style={{ pointerEvents: 'all', zIndex: 10001 }}>
           {waypoints.map((waypoint, index) => (
             <WaypointHandle
