@@ -16,7 +16,6 @@ export const PRE_READY_STUB_SCRIPT = `(function(){
     loadScxml:function(){},
     getScxml:function(){return'';},
     getValidationErrors:function(){return[];},
-    toggleConfigPanel:function(){},
-    setActiveTab:function(){}
+    toggleConfigPanel:function(){}
   };
 })();`;

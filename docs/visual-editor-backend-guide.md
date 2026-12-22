@@ -164,11 +164,11 @@ Marking 2+ disconnected children of a container as Initial **rewrites the docume
 - `<viz:note>` can appear as a child of the root or a state and carries free text.
 
 ### 3.6 Host API surface (embedding)
-`window.ScxmlEditorAPI`: `onReady, loadScxml, getScxml, getConfigValues, setConfigValues, registerCommand, showFeedback, setChannels, toggleConfigPanel, getChannelMappings, setChannelMappings, toggleChannelMappingPanel, setActiveTab, setEvents, getEvents, toggleEventsPanel, showErrors, clearErrors` (`src/types/host-api.ts`).
-- Call everything from inside an `onReady` callback. The pre-mount stub only has `onReady, registerCommand, showFeedback, setChannels, showErrors, clearErrors, loadScxml, getScxml, toggleConfigPanel, setActiveTab`.
-- Pre-mount `loadScxml()` is a **silent no-op**, pre-mount `getScxml()` returns `''`, and any other method throws `TypeError` (`pre-ready-stub.ts`).
+`window.ScxmlEditorAPI`: `onReady, loadScxml, getScxml, getConfigValues, setConfigValues, registerCommand, showFeedback, setChannels, toggleConfigPanel, getChannelMappings, setChannelMappings, toggleChannelMappingPanel, setEvents, getEvents, toggleEventsPanel, showErrors, clearErrors, getValidationErrors` (`src/types/host-api.ts`). The editor always opens on the Visual tab; the host cannot switch tabs.
+- Call everything from inside an `onReady` callback. The pre-mount stub only has `onReady, registerCommand, showFeedback, setChannels, showErrors, clearErrors, loadScxml, getScxml, getValidationErrors, toggleConfigPanel`.
+- Pre-mount `loadScxml()` and `toggleConfigPanel()` are **silent no-ops**, `getScxml()` returns `''` and `getValidationErrors()` returns `[]`. `onReady`, `registerCommand`, `showFeedback`, `setChannels`, `showErrors` and `clearErrors` are queued and replayed after mount. Any method not in the stub throws `TypeError` (`pre-ready-stub.ts`).
 - `showFeedback(msg, 'error')` is converted into a persistent Host Alerts entry and the toast text is fixed ("Host reported an error…").
-- `loadScxml` annotates `conf_` types and resets history/validation, but does **not** run the duplicate-transition merge that upload/GitHub do; `normalizeParallelGroups` still runs via `setContent`.
+- `loadScxml` annotates `conf_` types and resets history/validation, but does **not** run the duplicate-transition merge that upload/GitHub do; `normalizeParallelGroups` still runs via `setFileInfo`.
 
 ---
 

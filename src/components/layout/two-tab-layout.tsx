@@ -52,11 +52,9 @@ export const TwoTabLayout: React.FC<TwoTabLayoutProps> = ({
   onNavigateToLine,
   onApplyValidationFix,
 }) => {
-  const [activeTab, setActiveTab] = useState<TabType>(
-    () => useHostAPIStore.getState().requestedTab ?? "code"
-  );
+  const [activeTab, setActiveTab] = useState<TabType>("visual");
   const {
-    commands: allCommands, feedbackQueue, executeCommand, dismissFeedback, requestedTab, setRequestedTab,
+    commands: allCommands, feedbackQueue, executeCommand, dismissFeedback,
     hostErrors, dismissHostError, clearHostErrors,
   } = useHostAPIStore();
   // Commands with placement: 'menu' render inside the ⋮ "More options" dropdown
@@ -84,13 +82,6 @@ export const TwoTabLayout: React.FC<TwoTabLayoutProps> = ({
     document.addEventListener('mousedown', handleClickOutside, true);
     return () => document.removeEventListener('mousedown', handleClickOutside, true);
   }, [isHierarchyPanelOpen]);
-
-  useEffect(() => {
-    if (requestedTab !== null) {
-      setActiveTab(requestedTab);
-      setRequestedTab(null);
-    }
-  }, [requestedTab, setRequestedTab]);
 
   const handleTabChange = useCallback((tab: TabType) => {
     setActiveTab(tab);
