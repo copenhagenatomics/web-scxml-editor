@@ -40,6 +40,9 @@ export function CodeEditorPane({
   const hostErrors = useHostAPIStore(state => state.hostErrors);
   const dismissHostError = useHostAPIStore(state => state.dismissHostError);
   const clearHostErrors = useHostAPIStore(state => state.clearHostErrors);
+  const pendingConfirmation = useHostAPIStore(state => state.pendingConfirmation);
+  const confirmPendingCommand = useHostAPIStore(state => state.confirmPendingCommand);
+  const cancelPendingCommand = useHostAPIStore(state => state.cancelPendingCommand);
   const isDark = useIsDark();
 
   return (
@@ -68,6 +71,9 @@ export function CodeEditorPane({
           onApplyFix={onApplyValidationFix}
           onDismissHostError={dismissHostError}
           onClearHostErrors={clearHostErrors}
+          pendingConfirmation={pendingConfirmation}
+          onConfirmPending={confirmPendingCommand}
+          onCancelPending={cancelPendingCommand}
         />
         {/* Config / channel mapping / events / GitHub all edit the document. */}
         {!isReadOnly() && (

@@ -168,6 +168,11 @@ Marking 2+ disconnected children of a container as Initial **rewrites the docume
 - Call everything from inside an `onReady` callback. The pre-mount stub only has `onReady, registerCommand, showFeedback, setChannels, showErrors, clearErrors, loadScxml, getScxml, getValidationErrors, toggleConfigPanel`.
 - Pre-mount `loadScxml()` and `toggleConfigPanel()` are **silent no-ops**, `getScxml()` returns `''` and `getValidationErrors()` returns `[]`. `onReady`, `registerCommand`, `showFeedback`, `setChannels`, `showErrors` and `clearErrors` are queued and replayed after mount. Any method not in the stub throws `TypeError` (`pre-ready-stub.ts`).
 - `showFeedback(msg, 'error')` is converted into a persistent Host Alerts entry and the toast text is fixed ("Host reported an error…").
+- `registerCommand({ requiresValidScxml })` gates a command on the editor's own validation, re-run on click (Host Alerts never block):
+  - `'errors'`: errors block; warnings don't.
+  - `'errors-and-warnings'`: errors and warnings block.
+  - `'errors-confirm-warnings'`: errors block; with only warnings, the Validation panel opens with "N warnings found … <label> anyway?" and `run()` is called only if the user confirms. Errors are checked again on confirm. Editor builds that predate this mode treat it as `'errors'`.
+  - A blocked command opens the Validation panel and shows a "Fix N errors before <label>." toast; `run()` is not called.
 - `loadScxml` annotates `conf_` types and resets history/validation, but does **not** run the duplicate-transition merge that upload/GitHub do; `normalizeParallelGroups` still runs via `setFileInfo`.
 
 ---

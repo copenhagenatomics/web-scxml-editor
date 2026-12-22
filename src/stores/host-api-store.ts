@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { validateScxmlContent } from '@/lib/validators/validate-content';
 import type { ChannelMappingContext } from '@/lib/validators/channel-mapping-validator';
 import { useEditorStore } from './editor-store';
-import type { ChannelInfo, ChannelMapping, CommandOptions, ConfigOverride, EventEntry, FeedbackItem, HostErrorItem, RegisteredCommand } from '@/types/host-api';
+import type { ChannelInfo, ChannelMapping, CommandOptions, ConfigOverride, EventEntry, FeedbackItem, HostErrorItem, PendingCommandConfirmation, RegisteredCommand } from '@/types/host-api';
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
@@ -13,23 +13,39 @@ export function getChannelMappingContext(): ChannelMappingContext {
   return { channels: channels.map(c => c.name), channelMappings };
 }
 
+type ValidationGate =
+  | { kind: 'run' }
+  | { kind: 'block'; message: string }
+  | { kind: 'confirm' };
+
 /**
  * Re-validates the current content (the live result is debounced, so it can be stale right after
  * an edit) and publishes it to the editor store so the Validation panel shows what blocked the
- * command. Returns the toast text when the command must not run, otherwise null. Only the editor's
- * own validation counts; Host Alerts are the host's report and never block.
+ * command. Only the editor's own validation counts; Host Alerts are the host's report and never
+ * block. `warningsConfirmed` is set when the user already accepted the warnings of an
+ * 'errors-confirm-warnings' command; errors still block then.
  */
-function findBlockingIssues(mode: NonNullable<CommandOptions['requiresValidScxml']>, label: string): string | null {
+function checkValidationGate(
+  mode: NonNullable<CommandOptions['requiresValidScxml']>,
+  label: string,
+  warningsConfirmed: boolean
+): ValidationGate {
   const issues = validateScxmlContent(useEditorStore.getState().content, getChannelMappingContext());
   useEditorStore.getState().setErrors(issues);
   const errorCount = issues.filter(i => i.severity === 'error').length;
-  const warningCount = mode === 'errors-and-warnings' ? issues.length - errorCount : 0;
-  if (errorCount + warningCount === 0) return null;
-  const parts = [
-    errorCount > 0 ? plural(errorCount, 'error') : null,
-    warningCount > 0 ? plural(warningCount, 'warning') : null,
-  ].filter(Boolean);
-  return `Fix ${parts.join(' and ')} before ${label}.`;
+  const allWarnings = issues.length - errorCount;
+  const blockingWarnings = mode === 'errors-and-warnings' ? allWarnings : 0;
+  if (errorCount + blockingWarnings > 0) {
+    const parts = [
+      errorCount > 0 ? plural(errorCount, 'error') : null,
+      blockingWarnings > 0 ? plural(blockingWarnings, 'warning') : null,
+    ].filter(Boolean);
+    return { kind: 'block', message: `Fix ${parts.join(' and ')} before ${label}.` };
+  }
+  if (mode === 'errors-confirm-warnings' && allWarnings > 0 && !warningsConfirmed) {
+    return { kind: 'confirm' };
+  }
+  return { kind: 'run' };
 }
 
 interface HostAPIState {
@@ -44,13 +60,18 @@ interface HostAPIState {
   configOverridesLoaded: boolean;
   hostErrors: HostErrorItem[];
   requestedValidationTab: 'validation' | 'host-alerts' | null;
+  /** Shown as a confirmation in the Validation panel; at most one at a time. */
+  pendingConfirmation: PendingCommandConfirmation | null;
 }
 
 interface HostAPIActions {
   markReady: () => void;
   onReady: (callback: () => void) => void;
   registerCommand: (options: CommandOptions) => void;
-  executeCommand: (id: string) => Promise<void>;
+  executeCommand: (id: string, options?: { warningsConfirmed?: boolean }) => Promise<void>;
+  /** Runs the pending command; errors added since the prompt still block it. */
+  confirmPendingCommand: () => Promise<void>;
+  cancelPendingCommand: () => void;
   /** Toast; auto-dismissed after `durationMs` (default 4000) — pass longer for messages users must read. */
   showFeedback: (message: string, level?: FeedbackItem['level'], options?: { durationMs?: number }) => void;
   dismissFeedback: (id: string) => void;
@@ -77,6 +98,7 @@ export const useHostAPIStore = create<HostAPIState & HostAPIActions>((set, get) 
   configOverridesLoaded: false,
   hostErrors: [],
   requestedValidationTab: null,
+  pendingConfirmation: null,
 
   markReady: () => {
     const { readyCallbacks } = get();
@@ -105,16 +127,26 @@ export const useHostAPIStore = create<HostAPIState & HostAPIActions>((set, get) 
     set({ commands: updated.sort((a, b) => a.order - b.order) });
   },
 
-  executeCommand: async (id: string) => {
+  executeCommand: async (id: string, options?: { warningsConfirmed?: boolean }) => {
     const { commands, showFeedback, showErrors } = get();
     const command = commands.find(c => c.id === id);
     if (!command) return;
 
+    // Any command click supersedes a confirmation still waiting for an answer.
+    set({ pendingConfirmation: null });
+
     if (command.requiresValidScxml) {
-      const blockedMessage = findBlockingIssues(command.requiresValidScxml, command.label);
-      if (blockedMessage) {
+      const gate = checkValidationGate(command.requiresValidScxml, command.label, options?.warningsConfirmed ?? false);
+      if (gate.kind === 'block') {
         set({ requestedValidationTab: 'validation' });
-        showFeedback(blockedMessage, 'warning');
+        showFeedback(gate.message, 'warning');
+        return;
+      }
+      if (gate.kind === 'confirm') {
+        set({
+          requestedValidationTab: 'validation',
+          pendingConfirmation: { commandId: command.id, label: command.label },
+        });
         return;
       }
     }
@@ -140,6 +172,14 @@ export const useHostAPIStore = create<HostAPIState & HostAPIActions>((set, get) 
       }));
     }
   },
+
+  confirmPendingCommand: async () => {
+    const pending = get().pendingConfirmation;
+    if (!pending) return;
+    await get().executeCommand(pending.commandId, { warningsConfirmed: true });
+  },
+
+  cancelPendingCommand: () => set({ pendingConfirmation: null }),
 
   showFeedback: (message: string, level: FeedbackItem['level'] = 'info', options?: { durationMs?: number }) => {
     const item: FeedbackItem = { id: uuidv4(), message, level };

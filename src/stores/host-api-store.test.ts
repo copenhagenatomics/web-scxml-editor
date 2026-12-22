@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { useHostAPIStore } from './host-api-store';
 import { useEditorStore } from './editor-store';
 import { validateScxmlContent } from '@/lib/validators/validate-content';
+import type { CommandOptions } from '@/types/host-api';
 
 const initialState = useHostAPIStore.getState();
 
@@ -125,7 +126,7 @@ describe('host-api-store executeCommand requiresValidScxml gate', () => {
     useEditorStore.getState().reset();
   });
 
-  const registerApply = (requiresValidScxml?: 'errors' | 'errors-and-warnings') => {
+  const registerApply = (requiresValidScxml?: CommandOptions['requiresValidScxml']) => {
     const run = vi.fn();
     useHostAPIStore.getState().registerCommand({ id: 'apply', label: 'Apply', order: 0, requiresValidScxml, run });
     return run;
@@ -191,6 +192,77 @@ describe('host-api-store executeCommand requiresValidScxml gate', () => {
 
     expect(run).not.toHaveBeenCalled();
     expect(useHostAPIStore.getState().feedbackQueue[0].message).toMatch(/^Fix \d+ warnings? before Apply\.$/);
+  });
+
+  describe("'errors-confirm-warnings' mode", () => {
+    it('asks for confirmation in the Validation panel instead of running on warnings', async () => {
+      useEditorStore.getState().setContent(WARNING_ONLY_SCXML);
+      const run = registerApply('errors-confirm-warnings');
+
+      await useHostAPIStore.getState().executeCommand('apply');
+
+      expect(run).not.toHaveBeenCalled();
+      const { pendingConfirmation, requestedValidationTab, feedbackQueue } = useHostAPIStore.getState();
+      expect(pendingConfirmation).toEqual({ commandId: 'apply', label: 'Apply' });
+      expect(requestedValidationTab).toBe('validation');
+      expect(feedbackQueue).toHaveLength(0);
+    });
+
+    it('runs the command once the user confirms', async () => {
+      useEditorStore.getState().setContent(WARNING_ONLY_SCXML);
+      const run = registerApply('errors-confirm-warnings');
+      await useHostAPIStore.getState().executeCommand('apply');
+
+      await useHostAPIStore.getState().confirmPendingCommand();
+
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(useHostAPIStore.getState().pendingConfirmation).toBeNull();
+    });
+
+    it('does not run the command when the user cancels', async () => {
+      useEditorStore.getState().setContent(WARNING_ONLY_SCXML);
+      const run = registerApply('errors-confirm-warnings');
+      await useHostAPIStore.getState().executeCommand('apply');
+
+      useHostAPIStore.getState().cancelPendingCommand();
+      await useHostAPIStore.getState().confirmPendingCommand();
+
+      expect(run).not.toHaveBeenCalled();
+      expect(useHostAPIStore.getState().pendingConfirmation).toBeNull();
+    });
+
+    it('still blocks on errors, without asking', async () => {
+      useEditorStore.getState().setContent(ERROR_SCXML);
+      const run = registerApply('errors-confirm-warnings');
+
+      await useHostAPIStore.getState().executeCommand('apply');
+
+      expect(run).not.toHaveBeenCalled();
+      expect(useHostAPIStore.getState().pendingConfirmation).toBeNull();
+      expect(useHostAPIStore.getState().feedbackQueue[0].message).toMatch(/^Fix \d+ errors? before Apply\.$/);
+    });
+
+    it('re-checks for errors on confirm: an error added while the prompt was open blocks the command', async () => {
+      useEditorStore.getState().setContent(WARNING_ONLY_SCXML);
+      const run = registerApply('errors-confirm-warnings');
+      await useHostAPIStore.getState().executeCommand('apply');
+
+      useEditorStore.getState().setContent(ERROR_SCXML);
+      await useHostAPIStore.getState().confirmPendingCommand();
+
+      expect(run).not.toHaveBeenCalled();
+      expect(useHostAPIStore.getState().feedbackQueue[0].message).toMatch(/^Fix \d+ errors? before Apply\.$/);
+    });
+
+    it('runs straight away when the document is clean', async () => {
+      useEditorStore.getState().setContent(CLEAN_SCXML);
+      const run = registerApply('errors-confirm-warnings');
+
+      await useHostAPIStore.getState().executeCommand('apply');
+
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(useHostAPIStore.getState().pendingConfirmation).toBeNull();
+    });
   });
 
   it('runs when the document is clean, even with Host Alerts present (those are the host report, not ours)', async () => {
