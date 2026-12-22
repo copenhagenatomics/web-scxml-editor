@@ -55,6 +55,7 @@ export const TwoTabLayout: React.FC<TwoTabLayoutProps> = ({
   const {
     commands: allCommands, feedbackQueue, executeCommand, dismissFeedback,
     hostErrors, dismissHostError, clearHostErrors,
+    pendingConfirmation, confirmPendingCommand, cancelPendingCommand,
   } = useHostAPIStore();
   // Commands with placement: 'menu' render inside the ⋮ "More options" dropdown
   // (see page.tsx's renderActions) instead of here.
@@ -128,6 +129,9 @@ export const TwoTabLayout: React.FC<TwoTabLayoutProps> = ({
           supportsStateHighlight={supportsStateHighlight}
           onDismissHostError={dismissHostError}
           onClearHostErrors={clearHostErrors}
+          pendingConfirmation={pendingConfirmation}
+          onConfirmPending={confirmPendingCommand}
+          onCancelPending={cancelPendingCommand}
         />
       </div>
     );

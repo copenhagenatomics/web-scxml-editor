@@ -35,7 +35,7 @@ export default function Home() {
   const { activePanel, setActivePanel } = usePanelStore();
   const hostErrors = useHostAPIStore(state => state.hostErrors);
   const requestedValidationTab = useHostAPIStore(state => state.requestedValidationTab);
-  const { setRequestedValidationTab } = useHostAPIStore();
+  const { setRequestedValidationTab, cancelPendingCommand } = useHostAPIStore();
   // Host-registered commands opted into rendering inside this "More options" menu
   // (placement: 'menu') rather than as their own toolbar button.
   const menuCommands = useHostAPIStore(
@@ -184,6 +184,13 @@ export default function Home() {
       setRequestedValidationTab(null);
     }
   }, [requestedValidationTab, setRequestedValidationTab, setActivePanel]);
+
+  // A command confirmation lives in the Validation panel: closing the panel (or replacing it with
+  // another panel) answers it with "cancel". Keyed on activePanel changes only, so the render that
+  // sets a confirmation, before the effect above opens the panel, does not cancel it.
+  useEffect(() => {
+    if (activePanel !== 'validation') cancelPendingCommand();
+  }, [activePanel, cancelPendingCommand]);
 
   // --- Render ---
   const renderActions = useCallback(

@@ -3,7 +3,8 @@
 import React from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle, Info, Wrench, X } from 'lucide-react';
 import type { ValidationError, ValidationFix } from '@/types/common';
-import type { HostErrorItem } from '@/types/host-api';
+import type { HostErrorItem, PendingCommandConfirmation } from '@/types/host-api';
+import { Button } from './primitives';
 
 interface ValidationPanelProps {
   errors: ValidationError[];
@@ -18,6 +19,10 @@ interface ValidationPanelProps {
   onDismissHostError: (id: string) => void;
   onClearHostErrors: () => void;
   supportsStateHighlight?: boolean;
+  /** A host command waiting for the user to accept the current warnings. */
+  pendingConfirmation?: PendingCommandConfirmation | null;
+  onConfirmPending?: () => void;
+  onCancelPending?: () => void;
 }
 
 export function ValidationPanel({
@@ -32,11 +37,15 @@ export function ValidationPanel({
   onDismissHostError,
   onClearHostErrors,
   supportsStateHighlight,
+  pendingConfirmation,
+  onConfirmPending,
+  onCancelPending,
 }: ValidationPanelProps) {
   if (!isVisible) return null;
 
   const hostCount = hostErrors.length;
   const showTabs = hostCount > 0;
+  const showConfirmation = Boolean(pendingConfirmation && onConfirmPending && onCancelPending);
 
   return (
     <div className='w-80 bg-elevated border border-default rounded-lg shadow-sm h-full flex flex-col'>
@@ -49,6 +58,16 @@ export function ValidationPanel({
           <X className='h-5 w-5' />
         </button>
       </div>
+
+      {showConfirmation && (
+        <CommandConfirmation
+          label={pendingConfirmation!.label}
+          // Live count: the user may fix warnings while the prompt is open.
+          warningCount={errors.filter(e => e.severity === 'warning').length}
+          onConfirm={onConfirmPending!}
+          onCancel={onCancelPending!}
+        />
+      )}
 
       {showTabs && (
         <div role='tablist' className='flex border-b border-default mt-3'>
@@ -96,6 +115,54 @@ export function ValidationPanel({
             onClearAll={onClearHostErrors}
           />
         )}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Command confirmation (requiresValidScxml: 'errors-confirm-warnings')
+// ---------------------------------------------------------------------------
+
+interface CommandConfirmationProps {
+  label: string;
+  warningCount: number;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+function CommandConfirmation({ label, warningCount, onConfirm, onCancel }: CommandConfirmationProps) {
+  const titleId = React.useId();
+  const title =
+    warningCount > 0
+      ? `${warningCount} warning${warningCount !== 1 ? 's' : ''} found`
+      : 'No warnings left';
+  const question = warningCount > 0 ? `${label} anyway?` : `${label} now?`;
+
+  return (
+    <div
+      role='alertdialog'
+      aria-labelledby={titleId}
+      className='mx-4 mt-3 p-3 rounded-md border bg-yellow-50 dark:bg-yellow-950/40 border-yellow-200 dark:border-yellow-900'
+    >
+      <div className='flex items-start'>
+        <AlertTriangle className='h-5 w-5 flex-shrink-0 mt-0.5 text-yellow-400' />
+        <div className='ml-3 min-w-0 flex-1'>
+          <p id={titleId} className='text-sm font-medium text-yellow-800 dark:text-yellow-300'>
+            {title}
+          </p>
+          <p className='text-xs mt-1 text-yellow-700 dark:text-yellow-400'>
+            {warningCount > 0 ? `Review them below. ${question}` : question}
+          </p>
+          <div className='mt-3 flex justify-end gap-2'>
+            <Button variant='outline' size='sm' onClick={onCancel}>
+              Cancel
+            </Button>
+            <Button variant='solid' size='sm' onClick={onConfirm}>
+              {warningCount > 0 ? `${label} anyway` : label}
+            </Button>
+          </div>
+        </div>
       </div>
     </div>
   );

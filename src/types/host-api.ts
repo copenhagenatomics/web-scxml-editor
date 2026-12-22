@@ -25,9 +25,12 @@ export interface CommandOptions {
    * Block the command until the editor's own validation is clean. On click the current SCXML is
    * re-validated (not the debounced result); if it has blocking issues, `run()` is not called and
    * the Validation panel opens instead. 'errors' blocks on errors only; 'errors-and-warnings'
-   * blocks on warnings too. Host Alerts never block. Omit to run unconditionally (the default).
+   * blocks on warnings too; 'errors-confirm-warnings' blocks on errors and, when only warnings
+   * remain, opens the Validation panel with a confirmation that runs the command if accepted.
+   * Host Alerts never block. Omit to run unconditionally (the default). Builds that predate
+   * 'errors-confirm-warnings' treat it as 'errors'.
    */
-  requiresValidScxml?: 'errors' | 'errors-and-warnings';
+  requiresValidScxml?: 'errors' | 'errors-and-warnings' | 'errors-confirm-warnings';
   run: () => void | Promise<void>;
 }
 
@@ -41,6 +44,12 @@ export interface ValidationIssue {
 
 export interface RegisteredCommand extends CommandOptions {
   isExecuting: boolean;
+}
+
+/** A 'errors-confirm-warnings' command waiting for the user to accept its warnings. */
+export interface PendingCommandConfirmation {
+  commandId: string;
+  label: string;
 }
 
 export interface ConfigValue {
