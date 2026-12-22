@@ -60,7 +60,7 @@ interface HostAPIState {
   configOverridesLoaded: boolean;
   hostErrors: HostErrorItem[];
   requestedValidationTab: 'validation' | 'host-alerts' | null;
-  /** Shown as a confirmation in the Validation panel; at most one at a time. */
+  /** Shown as a centered modal (CommandConfirmationOverlay); at most one at a time. */
   pendingConfirmation: PendingCommandConfirmation | null;
 }
 

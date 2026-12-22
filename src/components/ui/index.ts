@@ -4,6 +4,7 @@ export * from './error-boundary';
 export * from './events-panel';
 export * from './github-panel';
 export * from './validation-panel';
+export * from './command-confirmation-dialog';
 export * from './undo-redo-controls';
 export { ThemeToggle } from './theme-toggle';
 export { StateActionsPanel } from './state-actions-panel';

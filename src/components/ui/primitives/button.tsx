@@ -10,6 +10,8 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   size?: Size;
   loading?: boolean;
   icon?: React.ReactNode;
+  /** React 19: a plain prop, passed to the <button> with the rest. */
+  ref?: React.Ref<HTMLButtonElement>;
 }
 
 const VARIANT: Record<Variant, string> = {
