@@ -89,6 +89,16 @@ describe('StateTreeView', () => {
     expect(within(row('Outer')).getAllByTitle('Compound state').length).toBeGreaterThan(0);
   });
 
+  it('shows an icon key in the header', () => {
+    render(<StateTreeView scxmlContent={`<scxml ${NS} initial="A"><state id="A"/></scxml>`} />);
+    const legend = screen.getByRole('list', { name: 'Icon legend' });
+    for (const text of ['Compound state', 'Parallel state', 'Region of a parallel state', 'State', 'Final state']) {
+      expect(within(legend).getByText(text)).toBeTruthy();
+    }
+    // Legend tiles are unlabelled, so label lookups still find only the tree's own tiles.
+    expect(screen.getAllByLabelText('State')).toHaveLength(1);
+  });
+
   it('explains when the SCXML cannot be parsed', () => {
     render(<StateTreeView scxmlContent={`<scxml ${NS}><state id="A"></scxml>`} />);
     expect(screen.getByText(/can't be read/)).toBeTruthy();
