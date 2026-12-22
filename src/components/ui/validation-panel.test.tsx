@@ -47,34 +47,3 @@ describe('ValidationPanel fix button', () => {
     expect(screen.queryByText(/Fix:/)).not.toBeInTheDocument();
   });
 });
-
-describe('ValidationPanel command confirmation', () => {
-  const warnings: ValidationError[] = [
-    { message: 'unreachable state', severity: 'warning' },
-    { message: 'unmapped channel', severity: 'warning' },
-  ];
-  const pendingConfirmation = { commandId: 'apply', label: 'Apply' };
-
-  it('asks whether to run the command despite the warnings, and reports the answer', () => {
-    const onConfirmPending = vi.fn();
-    const onCancelPending = vi.fn();
-    renderPanel(warnings, { pendingConfirmation, onConfirmPending, onCancelPending });
-
-    expect(screen.getByRole('alertdialog', { name: '2 warnings found' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Apply anyway' }));
-    expect(onConfirmPending).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(onCancelPending).toHaveBeenCalledTimes(1);
-  });
-
-  it('follows the live warning count when the user fixes warnings meanwhile', () => {
-    renderPanel([], { pendingConfirmation, onConfirmPending: vi.fn(), onCancelPending: vi.fn() });
-    expect(screen.getByRole('alertdialog', { name: 'No warnings left' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeInTheDocument();
-  });
-
-  it('shows no confirmation when nothing is pending', () => {
-    renderPanel(warnings, { pendingConfirmation: null, onConfirmPending: vi.fn(), onCancelPending: vi.fn() });
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-  });
-});

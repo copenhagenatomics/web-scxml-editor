@@ -15,6 +15,7 @@ import { Download, Eye, FileText, Github, MoreVertical, Upload as UploadIcon } f
 import { useShallow } from 'zustand/react/shallow';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { CodeEditorPane } from './_components/code-editor-pane';
+import { CommandConfirmationOverlay } from './_components/command-confirmation-overlay';
 import { DraftRestoreBanner } from './_components/draft-restore-banner';
 import { PdfExportOverlay } from './_components/pdf-export-overlay';
 import { TreeViewPane } from './_components/tree-view-pane';
@@ -185,8 +186,9 @@ export default function Home() {
     }
   }, [requestedValidationTab, setRequestedValidationTab, setActivePanel]);
 
-  // A command confirmation lives in the Validation panel: closing the panel (or replacing it with
-  // another panel) answers it with "cancel". Keyed on activePanel changes only, so the render that
+  // A command confirmation (a modal, CommandConfirmationOverlay) opens the Validation panel behind
+  // it, so the warnings stay listed after Cancel. Closing the panel (or replacing it with another
+  // panel) answers a still-open confirmation with "cancel". Keyed on activePanel changes only, so the render that
   // sets a confirmation, before the effect above opens the panel, does not cancel it.
   useEffect(() => {
     if (activePanel !== 'validation') cancelPendingCommand();
@@ -359,6 +361,7 @@ export default function Home() {
               />
             </div>
             <PdfExportOverlay />
+            <CommandConfirmationOverlay />
           </div>
         )}
       </div>
