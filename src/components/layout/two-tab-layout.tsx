@@ -241,7 +241,7 @@ export const TwoTabLayout: React.FC<TwoTabLayoutProps> = ({
     {
       tab: "tree" as const,
       content:
-        "The tree is read-only. Use the chevrons to expand or collapse states; edit states in the Visual Diagram or Code Editor.",
+        "The tree is read-only. Click a folder row to expand or collapse it; edit states in the Visual Diagram or Code Editor.",
     },
   ];
 

@@ -27,12 +27,20 @@ describe('StateTreeView', () => {
     expect(row('Running').getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('collapses and expands a compound state with its chevron', () => {
+  it('collapses and expands a folder by clicking anywhere on its row', () => {
     render(<StateTreeView scxmlContent={DOC} />);
-    fireEvent.click(screen.getByTitle('Collapse Running'));
+    fireEvent.click(screen.getByLabelText('Collapse Running'));
     expect(screen.queryByText('Heating')).toBeNull();
     expect(row('Running').getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(screen.getByTitle('Expand Running'));
+    fireEvent.click(screen.getByText('Running'));
+    expect(screen.getByText('Heating')).toBeTruthy();
+  });
+
+  it('toggles a folder with Enter and Space', () => {
+    render(<StateTreeView scxmlContent={DOC} />);
+    fireEvent.keyDown(screen.getByLabelText('Collapse Running'), { key: 'Enter' });
+    expect(screen.queryByText('Heating')).toBeNull();
+    fireEvent.keyDown(screen.getByLabelText('Expand Running'), { key: ' ' });
     expect(screen.getByText('Heating')).toBeTruthy();
   });
 
@@ -44,10 +52,41 @@ describe('StateTreeView', () => {
     expect(screen.getByText('Cooling')).toBeTruthy();
   });
 
-  it('clicking a state name does nothing (read-only)', () => {
-    render(<StateTreeView scxmlContent={DOC} />);
-    fireEvent.click(screen.getByText('Running'));
-    expect(screen.getByText('Heating')).toBeTruthy();
+  it('clicking a leaf state does nothing (read-only)', () => {
+    const { container } = render(<StateTreeView scxmlContent={DOC} />);
+    const before = container.innerHTML;
+    fireEvent.click(screen.getByText('Heating'));
+    expect(container.innerHTML).toBe(before);
+  });
+
+  it('marks leaf states with S and final states with F', () => {
+    render(
+      <StateTreeView
+        scxmlContent={`<scxml ${NS} initial="A"><state id="A"/><final id="Done"/></scxml>`}
+      />
+    );
+    expect(within(row('A')).getByLabelText('State').textContent).toBe('S');
+    expect(within(row('Done')).getByLabelText('Final state').textContent).toBe('F');
+  });
+
+  it('marks a parallel state with P and its regions with R; compound states stay folders', () => {
+    render(
+      <StateTreeView
+        scxmlContent={`<scxml ${NS} initial="Outer">
+          <state id="Outer" initial="Par">
+            <parallel id="Par">
+              <state id="R1" initial="a"><state id="a"/></state>
+              <state id="R2"/>
+            </parallel>
+          </state>
+        </scxml>`}
+      />
+    );
+    expect(within(row('Par')).getAllByLabelText('Parallel state')[0].textContent).toBe('P');
+    expect(row('R1').querySelector('[aria-label^="Parallel region"]')?.textContent).toBe('R');
+    // An empty region is still R, not S.
+    expect(row('R2').querySelector('[aria-label^="Parallel region"]')?.textContent).toBe('R');
+    expect(within(row('Outer')).getAllByTitle('Compound state').length).toBeGreaterThan(0);
   });
 
   it('explains when the SCXML cannot be parsed', () => {

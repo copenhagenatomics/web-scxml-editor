@@ -78,7 +78,7 @@ describe('buildStateTree', () => {
     ]);
   });
 
-  it('shows a user-written <parallel> with its region contents, like the diagram', () => {
+  it('shows each region of a <parallel> as its own folder, never Initial', () => {
     const tree = treeOf(`
       <scxml ${NS} initial="P">
         <parallel id="P">
@@ -86,12 +86,42 @@ describe('buildStateTree', () => {
           <state id="R2"/>
         </parallel>
       </scxml>`);
-    // R1 is drawn as a column (its contents shown in its place); R2 has no
-    // children, so it is drawn as a node itself.
-    expect(outline(tree)).toEqual(['P (parallel) *', '  a *', '  b', '  R2']);
+    expect(outline(tree)).toEqual(['P (parallel) *', '  R1', '    a *', '    b', '  R2']);
+    const [r1, r2] = tree[0].children;
+    expect(r1.isRegion).toBe(true);
+    expect(r2.isRegion).toBe(true);
+    expect(tree[0].isRegion).toBe(false);
   });
 
-  it('hides the editor-inserted __root_parallel and its _region wrappers', () => {
+  it('keeps finals inside their region (user-reported document)', () => {
+    const tree = treeOf(`
+      <scxml ${NS} name="main">
+        <state id="state_7" initial="main_region">
+          <parallel id="main_region">
+            <state id="state_1_region" initial="state_1">
+              <state id="state_1"/><state id="state_3"/><final id="state_5"/>
+            </state>
+            <state id="state_2_region" initial="state_2">
+              <state id="state_2"/><state id="state_4"/><final id="state_6"/>
+            </state>
+          </parallel>
+        </state>
+      </scxml>`);
+    expect(outline(tree)).toEqual([
+      'state_7',
+      '  main_region (parallel) *',
+      '    state_1_region',
+      '      state_1 *',
+      '      state_3',
+      '      state_5 (final)',
+      '    state_2_region',
+      '      state_2 *',
+      '      state_4',
+      '      state_6 (final)',
+    ]);
+  });
+
+  it('hides the editor-inserted __root_parallel but shows its regions as folders', () => {
     const tree = treeOf(`
       <scxml ${NS} initial="__root_parallel">
         <parallel id="__root_parallel">
@@ -100,8 +130,14 @@ describe('buildStateTree', () => {
         </parallel>
         <state id="Loose"/>
       </scxml>`);
-    // Initial states first (A, B), then the rest in document order.
-    expect(outline(tree)).toEqual(['A *', 'B *', 'Loose', 'A2']);
+    expect(outline(tree)).toEqual([
+      'Loose',
+      'A_region',
+      '  A *',
+      '  A2',
+      'B_region',
+      '  B *',
+    ]);
   });
 
   it('leaves out history states', () => {

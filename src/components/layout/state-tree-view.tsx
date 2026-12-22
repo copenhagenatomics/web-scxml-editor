@@ -6,11 +6,9 @@ import {
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
-  Circle,
   Folder,
   FolderOpen,
   Home,
-  Layers,
 } from "lucide-react";
 import { SCXMLParser } from "@/lib/parsers/scxml-parser";
 import { buildStateTree, collectFolderIds, type StateTreeNode } from "@/lib/utils/state-tree";
@@ -30,8 +28,8 @@ function countNodes(nodes: StateTreeNode[]): number {
 
 /**
  * Read-only, file-explorer-style view of the state hierarchy: compound and
- * parallel states are folders, leaf and final states are entries. Clicking a
- * state does nothing for now; only the chevrons expand and collapse folders.
+ * parallel states are folders, leaf and final states are entries. Clicking
+ * anywhere on a folder's row expands/collapses it; clicking a leaf does nothing.
  */
 export function StateTreeView({ scxmlContent }: StateTreeViewProps) {
   const parser = useMemo(() => new SCXMLParser(), []);
@@ -99,7 +97,7 @@ export function StateTreeView({ scxmlContent }: StateTreeViewProps) {
         )}
       </div>
 
-      <div className='flex-1 overflow-auto p-3'>
+      <div className='flex-1 overflow-auto p-3 scrollbar-thin'>
         {!tree.ok ? (
           <p className='px-2 py-1 text-sm text-muted'>
             The SCXML can&apos;t be read, so the tree can&apos;t be shown. Fix the errors in the Code
@@ -161,15 +159,29 @@ function TreeRow({
       aria-expanded={isFolder ? isOpen : undefined}
       aria-selected={false}
     >
-      <div className='flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-md hover:bg-muted'>
+      {/* A folder's whole row toggles it, like a file explorer; a leaf row does nothing. */}
+      <div
+        className={`flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-md hover:bg-muted ${
+          isFolder ? "cursor-pointer" : ""
+        }`}
+        onClick={isFolder ? () => onToggle(node.id) : undefined}
+        onKeyDown={
+          isFolder
+            ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onToggle(node.id);
+                }
+              }
+            : undefined
+        }
+        tabIndex={isFolder ? 0 : undefined}
+        aria-label={isFolder ? `${isOpen ? "Collapse" : "Expand"} ${node.id}` : undefined}
+      >
         {isFolder ? (
-          <button
-            onClick={() => onToggle(node.id)}
-            title={isOpen ? `Collapse ${node.id}` : `Expand ${node.id}`}
-            className='p-0.5 rounded text-dimmed hover:text-default transition-colors'
-          >
+          <span className='p-0.5 text-dimmed shrink-0'>
             {isOpen ? <ChevronDown className='h-3.5 w-3.5' /> : <ChevronRight className='h-3.5 w-3.5' />}
-          </button>
+          </span>
         ) : (
           <span className='w-[18px] shrink-0' />
         )}
@@ -186,19 +198,45 @@ function TreeRow({
   );
 }
 
+const TILE_TONE = {
+  neutral: "border-default bg-muted text-muted",
+  info: "border-[var(--ui-info)]/40 bg-[var(--ui-info)]/15 text-info",
+  warning: "border-[var(--ui-warning)]/40 bg-[var(--ui-warning)]/15 text-warning",
+  // No theme token for this one: every --ui-* status color is already taken
+  // (green = Initial, blue = F, amber = P, red would read as an error).
+  violet: "border-violet-500/40 bg-violet-500/15 text-violet-600 dark:text-violet-400",
+} as const;
+
+/** A small lettered tile standing in for an icon (S, F, P, R). */
+function LetterTile({ letter, label, tone }: { letter: string; label: string; tone: keyof typeof TILE_TONE }) {
+  return (
+    <span
+      title={label}
+      aria-label={label}
+      className={`shrink-0 inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-semibold leading-none border ${TILE_TONE[tone]}`}
+    >
+      {letter}
+    </span>
+  );
+}
+
+/**
+ * Parallel states get an amber P tile and their regions a violet R tile,
+ * both distinct from S/F and the green Initial badge. Other compound
+ * states stay folders; leaf states are S (state) or F (final). Not a hollow
+ * circle: that reads as a radio button.
+ */
 function NodeIcon({ node, isOpen }: { node: StateTreeNode; isOpen: boolean }) {
   if (node.kind === "parallel") {
-    return (
-      <span title='Parallel state' className='shrink-0 text-muted'>
-        <Layers className='h-4 w-4' />
-      </span>
-    );
+    return <LetterTile letter='P' label='Parallel state' tone='warning' />;
   }
-  if (node.kind === "final") {
+  if (node.isRegion) {
     return (
-      <span title='Final state' className='shrink-0 w-4 text-center text-muted leading-none'>
-        ◉
-      </span>
+      <LetterTile
+        letter='R'
+        label='Parallel region (runs at the same time as its sibling regions)'
+        tone='violet'
+      />
     );
   }
   if (node.children.length > 0) {
@@ -209,9 +247,9 @@ function NodeIcon({ node, isOpen }: { node: StateTreeNode; isOpen: boolean }) {
       </span>
     );
   }
-  return (
-    <span title='State' className='shrink-0 text-dimmed'>
-      <Circle className='h-3 w-3 mx-0.5' />
-    </span>
+  return node.kind === "final" ? (
+    <LetterTile letter='F' label='Final state' tone='info' />
+  ) : (
+    <LetterTile letter='S' label='State' tone='neutral' />
   );
 }

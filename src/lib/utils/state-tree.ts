@@ -1,47 +1,65 @@
 import type { SCXMLDocument } from '@/types/scxml';
-import { getDisplayChildEntries, type ContainerKind } from './parallel-structure';
-import { isMarkedInitial } from './initial-group-utils';
+import { getChildEntries, type ContainerKind } from './parallel-structure';
+import { isMarkedInitial, isParallelRegion } from './initial-group-utils';
 
 /** One row of the read-only state hierarchy tree (the "Tree" view). */
 export interface StateTreeNode {
   id: string;
   kind: 'state' | 'parallel' | 'final';
+  /** A region of a <parallel>: always active, so never Initial. */
+  isRegion: boolean;
   isInitial: boolean;
   children: StateTreeNode[];
 }
 
+function asArray<T>(v: T | T[] | undefined): T[] {
+  if (!v) return [];
+  return Array.isArray(v) ? v : [v];
+}
+
 /**
- * The state hierarchy as the diagram shows it: at each level, exactly the
- * children the diagram draws when you navigate into that state
- * (getDisplayChildEntries). That keeps the tree's folders matching the
- * diagram's levels and breadcrumb, and hides the same editor-inserted
- * wrappers the diagram hides (`__root_parallel`, `{id}__parallel`, and the
- * `{id}_region` regions drawn as columns). `isInitial` uses the same rule as
- * the diagram's Initial badge and the State Actions Initial toggle.
+ * The state hierarchy as the SCXML nests it. Unlike the diagram, which draws
+ * a <parallel>'s regions as columns and shows their contents in their place
+ * (getDisplayChildEntries), the tree shows each region as its own folder:
+ * there are no columns in a tree, so without it you couldn't tell which state
+ * is in which region.
  *
- * Within each level, Initial states are listed first; everything else keeps
- * document order.
+ * The one thing hidden is the editor-inserted transparent wrapper
+ * (`__root_parallel` / `{id}__parallel`, see isTransparentParallel). Its
+ * regions are listed directly under the state that holds it, the same way
+ * getChildEntries and the Initial-state logic treat them.
  *
- * History states, transitions and executable content are left out.
+ * `isInitial` uses the same rule as the diagram's Initial badge and the State
+ * Actions Initial toggle. Within each level, Initial states are listed first
+ * and everything else keeps document order. History states, transitions and
+ * executable content are left out.
  */
 export function buildStateTree(scxmlDoc: SCXMLDocument): StateTreeNode[] {
   if (!scxmlDoc.scxml || typeof scxmlDoc.scxml !== 'object') return [];
 
-  const build = (container: unknown, kind: ContainerKind): StateTreeNode[] =>
-    getDisplayChildEntries(container, kind)
+  const build = (container: any, kind: ContainerKind): StateTreeNode[] => {
+    const entries: { el: any; tag: StateTreeNode['kind'] }[] = [
+      ...getChildEntries(container, kind),
+      // A <parallel>'s direct children are its regions; <final> isn't valid there.
+      ...(kind === 'parallel' ? [] : asArray<any>(container.final).map((el) => ({ el, tag: 'final' as const }))),
+    ];
+    return entries
       .filter((entry) => typeof entry.el?.['@_id'] === 'string' && entry.el['@_id'] !== '')
       .map((entry) => {
         const id: string = entry.el['@_id'];
+        const isRegion = entry.tag !== 'final' && isParallelRegion(scxmlDoc, id);
         return {
           id,
           kind: entry.tag,
-          isInitial: entry.tag !== 'final' && isMarkedInitial(scxmlDoc, id),
+          isRegion,
+          isInitial: entry.tag !== 'final' && !isRegion && isMarkedInitial(scxmlDoc, id),
           children: entry.tag === 'final' ? [] : build(entry.el, entry.tag),
         };
       })
       // Initial state(s) first in each folder; sort is stable, so the rest
       // (and several Initial states among themselves) keep document order.
       .sort((a, b) => Number(b.isInitial) - Number(a.isInitial));
+  };
 
   return build(scxmlDoc.scxml, 'root');
 }
