@@ -7,7 +7,7 @@ Show the whole state hierarchy at once, like a file explorer, because the diagra
 ## User behavior
 
 - Third toolbar view button (`FolderTree` icon, tooltip "State Tree"), between Visual Diagram and Code Editor. It replaces the main view like the other two; it is not a side panel.
-- Header: "State hierarchy", the number of states, and Expand all / Collapse all buttons.
+- Header: "State hierarchy", the number of states, an icon key (`IconLegend`: folder = Compound state, P = Parallel state, R = Region of a parallel state, S = State, F = Final state; user request 2026-12-22), and Expand all / Collapse all buttons. The key reuses the row tiles with `decorative`, which leaves them unlabelled (`aria-hidden`), so `getByLabelText('State')` and similar queries still only match tree rows.
 - Top row: Home icon plus the `<scxml name>` (or "Root" if no name is set).
 - Row icons (`NodeIcon` / `LetterTile` in `state-tree-view.tsx`):
   - Ordinary compound states are folders (Folder/FolderOpen icon).
@@ -47,7 +47,7 @@ Initial status comes from `isMarkedInitial` (the same rule the State Actions Ini
 
 ## Tests
 
-`src/lib/utils/state-tree.test.ts` (nesting, both initial forms, regions shown as folders under a user `<parallel>` and under a hidden `__root_parallel`, finals kept inside their region (the user-reported document), history excluded), `src/components/layout/state-tree-view.test.tsx` (badges, whole-row click and Enter/Space toggle, collapse/expand all, a leaf click does nothing, parse-error message).
+`src/lib/utils/state-tree.test.ts` (nesting, both initial forms, regions shown as folders under a user `<parallel>` and under a hidden `__root_parallel`, finals kept inside their region (the user-reported document), history excluded), `src/components/layout/state-tree-view.test.tsx` (badges, whole-row click and Enter/Space toggle, collapse/expand all, a leaf click does nothing, header icon key, parse-error message).
 
 ## Related features
 

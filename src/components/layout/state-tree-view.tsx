@@ -79,6 +79,8 @@ export function StateTreeView({ scxmlContent }: StateTreeViewProps) {
         <div className='flex-1' />
         {tree.ok && tree.nodes.length > 0 && (
           <>
+            <IconLegend />
+            <div className='w-px h-4 bg-[var(--ui-border)] mx-1' aria-hidden='true' />
             <button
               onClick={expandAll}
               title='Expand all'
@@ -207,16 +209,50 @@ const TILE_TONE = {
   violet: "border-violet-500/40 bg-violet-500/15 text-violet-600 dark:text-violet-400",
 } as const;
 
-/** A small lettered tile standing in for an icon (S, F, P, R). */
-function LetterTile({ letter, label, tone }: { letter: string; label: string; tone: keyof typeof TILE_TONE }) {
+/**
+ * A small lettered tile standing in for an icon (S, F, P, R). `decorative`
+ * tiles (the header legend) carry no label of their own: the text beside
+ * them says what they mean, and it keeps label queries pointing at tree rows.
+ */
+function LetterTile({
+  letter,
+  label,
+  tone,
+  decorative = false,
+}: {
+  letter: string;
+  label: string;
+  tone: keyof typeof TILE_TONE;
+  decorative?: boolean;
+}) {
   return (
     <span
-      title={label}
-      aria-label={label}
+      {...(decorative ? { "aria-hidden": true } : { title: label, "aria-label": label })}
       className={`shrink-0 inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-semibold leading-none border ${TILE_TONE[tone]}`}
     >
       {letter}
     </span>
+  );
+}
+
+/** Header key: what each tree icon means. Uses the same tiles as the rows. */
+function IconLegend() {
+  const items: { icon: React.ReactNode; text: string }[] = [
+    { icon: <Folder className='h-4 w-4 shrink-0 text-muted' aria-hidden='true' />, text: "Compound state" },
+    { icon: <LetterTile letter='P' label='' tone='warning' decorative />, text: "Parallel state" },
+    { icon: <LetterTile letter='R' label='' tone='violet' decorative />, text: "Region of a parallel state" },
+    { icon: <LetterTile letter='S' label='' tone='neutral' decorative />, text: "State" },
+    { icon: <LetterTile letter='F' label='' tone='info' decorative />, text: "Final state" },
+  ];
+  return (
+    <ul aria-label='Icon legend' className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted'>
+      {items.map(({ icon, text }) => (
+        <li key={text} className='flex items-center gap-1 whitespace-nowrap'>
+          {icon}
+          <span>{text}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
