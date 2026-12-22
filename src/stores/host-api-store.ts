@@ -42,7 +42,6 @@ interface HostAPIState {
   events: EventEntry[];
   configOverrides: ConfigOverride[];
   configOverridesLoaded: boolean;
-  requestedTab: 'code' | 'visual' | null;
   hostErrors: HostErrorItem[];
   requestedValidationTab: 'validation' | 'host-alerts' | null;
 }
@@ -60,7 +59,6 @@ interface HostAPIActions {
   updateChannelMapping: (scxmlRef: string, mappedChannel: string) => void;
   setEvents: (events: EventEntry[]) => void;
   setConfigOverrides: (values: ConfigOverride[]) => void;
-  setRequestedTab: (tab: 'code' | 'visual' | null) => void;
   showErrors: (errors: Array<{ message: string; level?: HostErrorItem['level'] }>) => void;
   dismissHostError: (id: string) => void;
   clearHostErrors: () => void;
@@ -77,7 +75,6 @@ export const useHostAPIStore = create<HostAPIState & HostAPIActions>((set, get) 
   events: [],
   configOverrides: [],
   configOverridesLoaded: false,
-  requestedTab: null,
   hostErrors: [],
   requestedValidationTab: null,
 
@@ -163,8 +160,6 @@ export const useHostAPIStore = create<HostAPIState & HostAPIActions>((set, get) 
   setEvents: (events: EventEntry[]) => set({ events }),
 
   setConfigOverrides: (values: ConfigOverride[]) => set({ configOverrides: values, configOverridesLoaded: true }),
-
-  setRequestedTab: (tab) => set({ requestedTab: tab }),
 
   updateChannelMapping: (scxmlRef: string, mappedChannel: string) =>
     set(state => {

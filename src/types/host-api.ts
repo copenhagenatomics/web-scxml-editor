@@ -89,7 +89,6 @@ export interface ScxmlEditorAPI {
   getChannelMappings: () => ChannelMapping[];
   setChannelMappings: (mappings: ChannelMapping[]) => void;
   toggleChannelMappingPanel: () => void;
-  setActiveTab: (tab: 'code' | 'visual') => void;
   setEvents: (events: EventEntry[]) => void;
   getEvents: () => EventEntry[];
   toggleEventsPanel: () => void;

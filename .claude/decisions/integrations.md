@@ -67,7 +67,7 @@ A host embedding this editor as an iframe might run its own initialization scrip
 Not documented in one dedicated note, but the in-place upgrade (rather than reassignment) is clearly deliberate: it means any reference the host already captured early (e.g. `var api = iframe.contentWindow.ScxmlEditorAPI` grabbed immediately on iframe load) automatically gains the real methods without the host needing to re-read the property later.
 
 ### Constraints
-The inline stub only pre-declares a **subset** of the full API surface (`onReady`, `registerCommand`, `showFeedback`, `setChannels`, `showErrors`, `clearErrors`, `loadScxml`, `getScxml`, `toggleConfigPanel`, `setActiveTab`) — calling an unstubbed method (e.g. `setEvents`, `getChannelMappings`) before React mounts would throw, not queue. Extending the real API without also extending this stub creates exactly this gap.
+The inline stub only pre-declares a **subset** of the full API surface (`onReady`, `registerCommand`, `showFeedback`, `setChannels`, `showErrors`, `clearErrors`, `loadScxml`, `getScxml`, `getValidationErrors`, `toggleConfigPanel`) — calling an unstubbed method (e.g. `setEvents`, `getChannelMappings`) before React mounts would throw, not queue. Extending the real API without also extending this stub creates exactly this gap.
 
 ### Alternatives
 None found evidenced (e.g. requiring the host to always wait for `onReady` before calling anything was not the chosen approach — the whole point of the stub is to make *some* calls safe even before that).

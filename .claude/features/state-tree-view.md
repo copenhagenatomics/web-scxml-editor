@@ -43,7 +43,7 @@ Initial status comes from `isMarkedInitial` (the same rule the State Actions Ini
 
 ## Not changed
 
-- The Host API's `setActiveTab` / `requestedTab` still only accept `'code' | 'visual'`. A host can't open the tree tab directly. Extending that is a public-API change and wasn't requested.
+- The Host API has no way to switch tabs (`setActiveTab` was removed on 2026-12-22). The editor always opens on the Visual tab.
 
 ## Tests
 

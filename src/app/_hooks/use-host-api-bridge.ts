@@ -89,7 +89,6 @@ export function useHostAPIBridge() {
       ),
       getEvents: () => eventsRef.current,
       toggleEventsPanel: () => togglePanel('events'),
-      setActiveTab: (tab) => useHostAPIStore.getState().setRequestedTab(tab),
       showErrors: (errors) => useHostAPIStore.getState().showErrors(errors),
       clearErrors: () => useHostAPIStore.getState().clearHostErrors(),
       // Fresh result, not the debounced store copy, so a host check right after an edit is accurate.
@@ -138,8 +137,7 @@ export function useHostAPIBridge() {
       window.ScxmlEditorAPI = realApi;
     }
     // Fire onReady callbacks now — before TwoTabLayout renders (which waits for the
-    // async auto-load fetch). This lets the host's onReady callback set requestedTab
-    // so TwoTabLayout can read it via its useState lazy initializer on first render.
+    // async auto-load fetch).
     markReady();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
