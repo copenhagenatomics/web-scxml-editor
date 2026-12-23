@@ -87,6 +87,14 @@ export const TwoTabLayout: React.FC<TwoTabLayoutProps> = ({
     setActiveTab(tab);
   }, []);
 
+  // A focus request (a State Tree double-click, or a state error clicked in
+  // the validation panel) is a request to see that state in the diagram, so
+  // show the Visual tab. The diagram mounts, waits for its parse, then focuses.
+  const focusTarget = useEditorStore((state) => state.focusTarget);
+  useEffect(() => {
+    if (focusTarget) setActiveTab("visual");
+  }, [focusTarget]);
+
   const handleVisualErrorClick = useCallback(
     (error: ValidationError) => {
       if (error.stateId) {
@@ -99,19 +107,6 @@ export const TwoTabLayout: React.FC<TwoTabLayoutProps> = ({
       }
     },
     [setFocusTarget, onNavigateToLine]
-  );
-
-  // The tree has nothing to highlight, so an error with a line opens it in the
-  // Code Editor. State-only errors can't be focused from here: the diagram's
-  // focus effect needs its nodes already built, which isn't true on a fresh mount.
-  const handleTreeErrorClick = useCallback(
-    (error: ValidationError) => {
-      if (error.line && error.column) {
-        setActiveTab("code");
-        onNavigateToLine(error.line, error.column);
-      }
-    },
-    [onNavigateToLine]
   );
 
   const validationOverlay = (onErrorClick: (error: ValidationError) => void, supportsStateHighlight: boolean) =>
@@ -232,7 +227,7 @@ export const TwoTabLayout: React.FC<TwoTabLayoutProps> = ({
     {
       tab: "tree" as const,
       content:
-        "The tree is read-only. Click a folder row to expand or collapse it; edit states in the Visual Diagram or Code Editor.",
+        "The tree is read-only. Click a folder row to expand or collapse it. Double-click any state to jump to it in the Visual Diagram.",
     },
   ];
 
@@ -463,7 +458,9 @@ export const TwoTabLayout: React.FC<TwoTabLayoutProps> = ({
         {activeTab === "tree" && (
           <div className='h-full relative'>
             {treeView}
-            {validationOverlay(handleTreeErrorClick, false)}
+            {/* Same handler as Visual: a state error switches to the diagram
+                (via the focusTarget effect above) and highlights it there. */}
+            {validationOverlay(handleVisualErrorClick, true)}
           </div>
         )}
       </div>

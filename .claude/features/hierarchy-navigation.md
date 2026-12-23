@@ -35,7 +35,10 @@ Let a user work with deeply nested SCXML state machines without the canvas becom
 
 - `useEditorStore.hierarchyState` (`{currentPath, currentParentId, navigationHistory, visibleNodes}`) and its actions `navigateIntoState`/`navigateUp`/`navigateToRoot`/`setVisibleNodes` — all in `stores/editor-store.ts`.
 - `useEditorStore.initialChildByParent` — a `Map` used only for the breadcrumb/popover's hover tooltips (which state(s) are Initial inside each ancestor), built by `hierarchy-initial-info.ts`.
-- `useEditorStore.focusTarget` — cross-component "please navigate to and highlight this state" request, set by the Validation Panel's error-click handler and consumed/cleared by `visual-diagram.tsx`.
+- `useEditorStore.focusTarget` (`FocusTarget` type) — cross-component "please navigate to and highlight this state" request. It's set by the Validation Panel's error-click handler and by double-clicking a State Tree row (`state-tree-view.md`), and consumed/cleared by `visual-diagram.tsx`.
+  - Setting it also switches `TwoTabLayout` to the Visual tab.
+  - On a freshly mounted diagram, the consuming effect waits until the first async parse has landed (`hasParsedOnceRef`; `parsedData.nodes` is in its deps). Without that wait the request would resolve against an empty node list and be dropped.
+  - Optional `fallbackEnterStateId`: if `stateId` has no node (a parallel region, drawn as a column), the diagram opens that state instead, or the top level if it's `null`.
 
 ## Relevant utilities
 
@@ -67,7 +70,7 @@ None directly. Validation errors reach this feature only via `focusTarget`.
 ## Known limitations
 
 - The converter (`scxml-to-xstate.ts`) computes real ReactFlow `parentId`/`extent: 'parent'`/`expandParent: true` wiring as if for nested rendering, which this hook then discards every render. This is dead weight computed on every conversion for no current visual effect — acceptable given it's a deliberate product choice, but worth knowing if you're trying to understand why that wiring exists at all.
-- The canvas has no "zoomed out, see everything" mode. The read-only Tree tab (`state-tree-view.md`) shows the whole hierarchy instead, but clicking a state there doesn't navigate the canvas (yet).
+- The canvas has no "zoomed out, see everything" mode. The read-only Tree tab (`state-tree-view.md`) shows the whole hierarchy instead, and double-clicking a state there jumps the canvas to it.
 
 ## Important edge cases
 

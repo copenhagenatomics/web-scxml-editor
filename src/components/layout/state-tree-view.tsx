@@ -13,9 +13,12 @@ import {
 import { SCXMLParser } from "@/lib/parsers/scxml-parser";
 import { buildStateTree, collectFolderIds, countLevels, type StateTreeNode } from "@/lib/utils/state-tree";
 import { Badge } from "@/components/ui/primitives";
+import type { FocusTarget } from "@/stores/editor-store";
 
 interface StateTreeViewProps {
   scxmlContent: string;
+  /** Double-clicking a row asks to show that state in the Visual diagram. */
+  onOpenState?: (target: FocusTarget) => void;
 }
 
 type TreeResult =
@@ -29,9 +32,10 @@ function countNodes(nodes: StateTreeNode[]): number {
 /**
  * Read-only, file-explorer-style view of the state hierarchy: compound and
  * parallel states are folders, leaf and final states are entries. Clicking
- * anywhere on a folder's row expands/collapses it; clicking a leaf does nothing.
+ * anywhere on a folder's row expands/collapses it; a single click on a leaf
+ * does nothing. Double-clicking any row calls onOpenState for that state.
  */
-export function StateTreeView({ scxmlContent }: StateTreeViewProps) {
+export function StateTreeView({ scxmlContent, onOpenState }: StateTreeViewProps) {
   const parser = useMemo(() => new SCXMLParser(), []);
 
   const tree = useMemo<TreeResult>(() => {
@@ -121,7 +125,14 @@ export function StateTreeView({ scxmlContent }: StateTreeViewProps) {
             {tree.nodes.length === 0 ? (
               <p className='pl-8 py-1 text-muted'>No states yet.</p>
             ) : (
-              <TreeLevel nodes={tree.nodes} level={1} collapsed={collapsed} onToggle={toggle} />
+              <TreeLevel
+                nodes={tree.nodes}
+                parentId={null}
+                level={1}
+                collapsed={collapsed}
+                onToggle={toggle}
+                onOpenState={onOpenState}
+              />
             )}
           </div>
         )}
@@ -132,32 +143,44 @@ export function StateTreeView({ scxmlContent }: StateTreeViewProps) {
 
 interface TreeLevelProps {
   nodes: StateTreeNode[];
+  /** The tree parent of these nodes; null at the top level. */
+  parentId: string | null;
   level: number;
   collapsed: Set<string>;
   onToggle: (id: string) => void;
+  onOpenState?: (target: FocusTarget) => void;
 }
 
-function TreeLevel({ nodes, level, collapsed, onToggle }: TreeLevelProps) {
+function TreeLevel({ nodes, ...rest }: TreeLevelProps) {
   return (
     <ul role='group' className='ml-[15px] border-l border-default'>
       {nodes.map((node) => (
-        <TreeRow key={node.id} node={node} level={level} collapsed={collapsed} onToggle={onToggle} />
+        <TreeRow key={node.id} node={node} {...rest} />
       ))}
     </ul>
   );
 }
 
+/**
+ * What to ask the diagram for when a row is double-clicked. A region has no
+ * node of its own in the diagram (it's a column inside its parallel), so it
+ * falls back to opening its parallel, or the top level for the regions of a
+ * hidden root parallel.
+ */
+export function focusTargetFor(node: StateTreeNode, parentId: string | null): FocusTarget {
+  return node.isRegion
+    ? { stateId: node.id, fallbackEnterStateId: parentId }
+    : { stateId: node.id };
+}
+
 function TreeRow({
   node,
+  parentId,
   level,
   collapsed,
   onToggle,
-}: {
-  node: StateTreeNode;
-  level: number;
-  collapsed: Set<string>;
-  onToggle: (id: string) => void;
-}) {
+  onOpenState,
+}: { node: StateTreeNode } & Omit<TreeLevelProps, "nodes">) {
   const isFolder = node.children.length > 0;
   const isOpen = isFolder && !collapsed.has(node.id);
 
@@ -168,12 +191,16 @@ function TreeRow({
       aria-expanded={isFolder ? isOpen : undefined}
       aria-selected={false}
     >
-      {/* A folder's whole row toggles it, like a file explorer; a leaf row does nothing. */}
+      {/* A folder's whole row toggles it, like a file explorer; a single click
+          on a leaf does nothing. Double-clicking any row opens the state in the
+          diagram. On a folder, the double-click's two clicks toggle it twice, so
+          it ends as it was. */}
       <div
         className={`flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-md hover:bg-muted ${
-          isFolder ? "cursor-pointer" : ""
+          isFolder || onOpenState ? "cursor-pointer" : ""
         }`}
         onClick={isFolder ? () => onToggle(node.id) : undefined}
+        onDoubleClick={onOpenState ? () => onOpenState(focusTargetFor(node, parentId)) : undefined}
         onKeyDown={
           isFolder
             ? (e) => {
@@ -201,7 +228,14 @@ function TreeRow({
         {node.isInitial && <Badge status='success'>Initial</Badge>}
       </div>
       {isOpen && (
-        <TreeLevel nodes={node.children} level={level + 1} collapsed={collapsed} onToggle={onToggle} />
+        <TreeLevel
+          nodes={node.children}
+          parentId={node.id}
+          level={level + 1}
+          collapsed={collapsed}
+          onToggle={onToggle}
+          onOpenState={onOpenState}
+        />
       )}
     </li>
   );

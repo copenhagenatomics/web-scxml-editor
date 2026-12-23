@@ -29,7 +29,7 @@ import {
   fixTransitionsAfterReparent,
 } from '@/lib/utils/reparent-transition-fix';
 import { groupStatesIntoComposite } from '@/lib/utils/group-into-composite';
-import { resolveFocusTarget } from '@/lib/utils/resolve-focus-target';
+import { resolveFocusTarget, toSafeNodeId } from '@/lib/utils/resolve-focus-target';
 import { computeVisualStyles } from '@/lib/utils/visual-style-utils';
 import {
   ALWAYS_TRANSITION_COLOR,
@@ -2517,10 +2517,15 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
     [navigateWithFitView, originalNavigateIntoState]
   );
 
-  // Handle a request (from the validation panel, via editor-store) to
-  // navigate to and highlight a specific state/transition in the diagram.
+  // Handle a request (from the validation panel or the State Tree, via
+  // editor-store) to navigate to and highlight a specific state/transition in
+  // the diagram. A request made from another tab arrives while this component
+  // is only just mounting and its async parse hasn't landed: keep the request
+  // until it has (parsedData.nodes in the deps re-runs this), instead of
+  // resolving against an empty node list and dropping it.
   React.useEffect(() => {
     if (!focusTarget) return;
+    if (!hasParsedOnceRef.current) return;
 
     const resolution = resolveFocusTarget(
       allNodesRef.current,
@@ -2529,6 +2534,21 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
     );
 
     if (!resolution) {
+      // No node for it, e.g. a parallel region (drawn as a column): open the
+      // state the requester named instead (its parallel), or the top level.
+      const fallback = focusTarget.fallbackEnterStateId;
+      if (fallback !== undefined) {
+        const enter = fallback ? resolveFocusTarget(allNodesRef.current, fallback) : null;
+        navigateWithFitView(() => {
+          originalNavigateToRoot();
+          if (enter) {
+            enter.ancestorIds.forEach((ancestorId) => originalNavigateIntoState(ancestorId));
+            originalNavigateIntoState(toSafeNodeId(fallback as string));
+          }
+        });
+        setSelectedTransitions(new Set());
+        setActiveStates(new Set());
+      }
       setFocusTarget(null);
       return;
     }
@@ -2542,6 +2562,7 @@ const VisualDiagramInner: React.FC<VisualDiagramProps> = ({
     setFocusTarget(null);
   }, [
     focusTarget,
+    parsedData.nodes,
     navigateWithFitView,
     originalNavigateToRoot,
     originalNavigateIntoState,
