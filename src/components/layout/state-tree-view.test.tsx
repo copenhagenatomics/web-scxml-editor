@@ -59,34 +59,14 @@ describe('StateTreeView', () => {
     expect(container.innerHTML).toBe(before);
   });
 
-  it('marks leaf states with S and final states with F', () => {
+  it('marks leaf states with S and leaves <final> out (no-parallel build)', () => {
     render(
       <StateTreeView
         scxmlContent={`<scxml ${NS} initial="A"><state id="A"/><final id="Done"/></scxml>`}
       />
     );
     expect(within(row('A')).getByLabelText('State').textContent).toBe('S');
-    expect(within(row('Done')).getByLabelText('Final state').textContent).toBe('F');
-  });
-
-  it('marks a parallel state with P and its regions with R; compound states stay folders', () => {
-    render(
-      <StateTreeView
-        scxmlContent={`<scxml ${NS} initial="Outer">
-          <state id="Outer" initial="Par">
-            <parallel id="Par">
-              <state id="R1" initial="a"><state id="a"/></state>
-              <state id="R2"/>
-            </parallel>
-          </state>
-        </scxml>`}
-      />
-    );
-    expect(within(row('Par')).getAllByLabelText('Parallel state')[0].textContent).toBe('P');
-    expect(row('R1').querySelector('[aria-label^="Parallel region"]')?.textContent).toBe('R');
-    // An empty region is still R, not S.
-    expect(row('R2').querySelector('[aria-label^="Parallel region"]')?.textContent).toBe('R');
-    expect(within(row('Outer')).getAllByTitle('Compound state').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Done')).toBeNull();
   });
 
   it('double-clicking a leaf asks to open that state in the diagram', () => {
@@ -108,45 +88,10 @@ describe('StateTreeView', () => {
     expect(row('Running').getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('double-clicking a region falls back to opening its parallel', () => {
-    const onOpenState = vi.fn();
-    render(
-      <StateTreeView
-        onOpenState={onOpenState}
-        scxmlContent={`<scxml ${NS} initial="Par">
-          <parallel id="Par">
-            <state id="R1" initial="a"><state id="a"/></state>
-            <state id="R2"/>
-          </parallel>
-        </scxml>`}
-      />
-    );
-    fireEvent.doubleClick(screen.getByText('R1'));
-    expect(onOpenState).toHaveBeenLastCalledWith({ stateId: 'R1', fallbackEnterStateId: 'Par' });
-    fireEvent.doubleClick(screen.getByText('a'));
-    expect(onOpenState).toHaveBeenLastCalledWith({ stateId: 'a' });
-  });
-
-  it('regions of a hidden root parallel fall back to the top level', () => {
-    const onOpenState = vi.fn();
-    render(
-      <StateTreeView
-        onOpenState={onOpenState}
-        scxmlContent={`<scxml ${NS}>
-          <parallel id="__root_parallel">
-            <state id="A_region" initial="A"><state id="A"/></state>
-          </parallel>
-        </scxml>`}
-      />
-    );
-    fireEvent.doubleClick(screen.getByText('A_region'));
-    expect(onOpenState).toHaveBeenCalledWith({ stateId: 'A_region', fallbackEnterStateId: null });
-  });
-
   it('shows an icon key in the header', () => {
     render(<StateTreeView scxmlContent={`<scxml ${NS} initial="A"><state id="A"/></scxml>`} />);
     const legend = screen.getByRole('list', { name: 'Icon legend' });
-    for (const text of ['Compound state', 'Parallel state', 'Region of a parallel state', 'State', 'Final state']) {
+    for (const text of ['Compound state', 'State']) {
       expect(within(legend).getByText(text)).toBeTruthy();
     }
     // Legend tiles are unlabelled, so label lookups still find only the tree's own tiles.

@@ -4,6 +4,8 @@
 
 Show the whole state hierarchy at once, like a file explorer, because the diagram only ever shows one level at a time (`hierarchy-navigation.md`). Added from a user request (2026-12): "a third icon, between the Visual and Code icons, to see the tree structure of all the hierarchy levels".
 
+> **No-parallel build (`release/no-parallel`):** `buildStateTree` walks `<state>` elements only, since this line has no `parallel-structure.ts` and no `<parallel>`/`<final>` support. `<final>` children are left out, `kind` is always `state`, `isRegion` always false, and the icon key lists only Compound state and State. The P/R/F row tiles and the region double-click fallback stay in `state-tree-view.tsx` as dormant code so cherry-picks from main stay clean. Everything about parallel, regions and final below applies to main only.
+
 ## User behavior
 
 - Third toolbar view button (`FolderTree` icon, tooltip "State Tree"), between Visual Diagram and Code Editor. It replaces the main view like the other two; it is not a side panel.

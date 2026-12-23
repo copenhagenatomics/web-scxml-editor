@@ -1,6 +1,5 @@
 import type { SCXMLDocument } from '@/types/scxml';
-import { getChildEntries, type ContainerKind } from './parallel-structure';
-import { isMarkedInitial, isParallelRegion } from './initial-group-utils';
+import { isMarkedInitial } from './initial-group-utils';
 
 /** One row of the read-only state hierarchy tree (the "Tree" view). */
 export interface StateTreeNode {
@@ -18,50 +17,36 @@ function asArray<T>(v: T | T[] | undefined): T[] {
 }
 
 /**
- * The state hierarchy as the SCXML nests it. Unlike the diagram, which draws
- * a <parallel>'s regions as columns and shows their contents in their place
- * (getDisplayChildEntries), the tree shows each region as its own folder:
- * there are no columns in a tree, so without it you couldn't tell which state
- * is in which region.
- *
- * The one thing hidden is the editor-inserted transparent wrapper
- * (`__root_parallel` / `{id}__parallel`, see isTransparentParallel). Its
- * regions are listed directly under the state that holds it, the same way
- * getChildEntries and the Initial-state logic treat them.
+ * The state hierarchy as the SCXML nests it: `<state>` elements only. This
+ * build has no `<parallel>` or `<final>` support, so those (and history
+ * states, transitions and executable content) are left out; `kind` is always
+ * 'state' and `isRegion` always false. The parallel build (main) walks them too.
  *
  * `isInitial` uses the same rule as the diagram's Initial badge and the State
  * Actions Initial toggle. Within each level, Initial states are listed first
- * and everything else keeps document order. History states, transitions and
- * executable content are left out.
+ * and everything else keeps document order.
  */
 export function buildStateTree(scxmlDoc: SCXMLDocument): StateTreeNode[] {
   if (!scxmlDoc.scxml || typeof scxmlDoc.scxml !== 'object') return [];
 
-  const build = (container: any, kind: ContainerKind): StateTreeNode[] => {
-    const entries: { el: any; tag: StateTreeNode['kind'] }[] = [
-      ...getChildEntries(container, kind),
-      // A <parallel>'s direct children are its regions; <final> isn't valid there.
-      ...(kind === 'parallel' ? [] : asArray<any>(container.final).map((el) => ({ el, tag: 'final' as const }))),
-    ];
-    return entries
-      .filter((entry) => typeof entry.el?.['@_id'] === 'string' && entry.el['@_id'] !== '')
-      .map((entry) => {
-        const id: string = entry.el['@_id'];
-        const isRegion = entry.tag !== 'final' && isParallelRegion(scxmlDoc, id);
+  const build = (container: any): StateTreeNode[] =>
+    asArray<any>(container.state)
+      .filter((el) => typeof el?.['@_id'] === 'string' && el['@_id'] !== '')
+      .map((el) => {
+        const id: string = el['@_id'];
         return {
           id,
-          kind: entry.tag,
-          isRegion,
-          isInitial: entry.tag !== 'final' && !isRegion && isMarkedInitial(scxmlDoc, id),
-          children: entry.tag === 'final' ? [] : build(entry.el, entry.tag),
+          kind: 'state' as const,
+          isRegion: false,
+          isInitial: isMarkedInitial(scxmlDoc, id),
+          children: build(el),
         };
       })
       // Initial state(s) first in each folder; sort is stable, so the rest
       // (and several Initial states among themselves) keep document order.
       .sort((a, b) => Number(b.isInitial) - Number(a.isInitial));
-  };
 
-  return build(scxmlDoc.scxml, 'root');
+  return build(scxmlDoc.scxml);
 }
 
 /**

@@ -278,12 +278,11 @@ function LetterTile({
 
 /** Header key: what each tree icon means. Uses the same tiles as the rows. */
 function IconLegend() {
+  // No-parallel build: the tree never holds parallel, region or final rows, so
+  // the P / R / F entries the parallel build (main) lists are left out.
   const items: { icon: React.ReactNode; text: string }[] = [
     { icon: <Folder className='h-4 w-4 shrink-0 text-muted' aria-hidden='true' />, text: "Compound state" },
-    { icon: <LetterTile letter='P' label='' tone='warning' decorative />, text: "Parallel state" },
-    { icon: <LetterTile letter='R' label='' tone='violet' decorative />, text: "Region of a parallel state" },
     { icon: <LetterTile letter='S' label='' tone='neutral' decorative />, text: "State" },
-    { icon: <LetterTile letter='F' label='' tone='info' decorative />, text: "Final state" },
   ];
   return (
     <ul aria-label='Icon legend' className='flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted'>
