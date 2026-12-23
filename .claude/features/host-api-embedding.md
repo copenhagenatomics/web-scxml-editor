@@ -52,6 +52,7 @@ None specific to this bridge — "Host Alerts" (`showErrors`/`clearErrors`) are 
 
 - `config-panel.md`, `channel-mapping-panel.md`, `events-user-actions-panel.md` — all three panels are primarily *consumers* of data this bridge receives from the host.
 - `scxml-validation.md` — the Validation Panel's separate "Host Alerts" tab, populated via this bridge.
+- `read-only-viewer.md` — a second host, Plots, embeds this app in read-only mode through the same API (`onReady` + `loadScxml`). `registerCommand` is ignored in that mode. The bridge mounts only after `config.json` has loaded, so hosts must wait for `onReady`.
 - `file-import-export.md` — `loadScxml` is a third content-load entry point alongside upload and GitHub pull, with a slightly different normalization sequence (see above).
 
 ## Related files

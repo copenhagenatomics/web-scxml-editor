@@ -1,6 +1,7 @@
 'use client';
 
 import { VisualDiagram, type DiagramChangeType } from '@/components/diagram';
+import { isReadOnly } from '@/lib/runtime-config';
 import { useEditorStore } from '@/stores/editor-store';
 import type { ActionType } from '@/types/history';
 import type { ConfigValue } from '@/types/host-api';
@@ -33,11 +34,14 @@ export function VisualEditorPane({
         isUpdatingFromHistory={isUpdatingFromHistory}
         historyActionType={historyActionType}
       />
-      <div className='absolute right-0 top-0 h-full flex pointer-events-none z-20'>
-        <div className='pointer-events-auto h-full flex'>
-          <SidePanels onEntriesChange={onEntriesChange} onContentChange={onContentChange} />
+      {/* Config / channel mapping / events / GitHub all edit the document. */}
+      {!isReadOnly() && (
+        <div className='absolute right-0 top-0 h-full flex pointer-events-none z-20'>
+          <div className='pointer-events-auto h-full flex'>
+            <SidePanels onEntriesChange={onEntriesChange} onContentChange={onContentChange} />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

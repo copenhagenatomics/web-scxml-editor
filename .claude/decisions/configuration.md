@@ -101,3 +101,30 @@ None found evidenced (e.g. a runtime-configurable endpoint fetched from some dis
 
 ### Status
 Accepted.
+
+## 5. Read-only mode comes from a `config.json` next to the build, not from a separate build
+
+### Context
+Plots embeds this editor to show a machine's SCXML on its System Info page, where it must only display the document. The viewer is served from Plots' own origin (`/scxml-editor/`), so anyone can open it directly or change the iframe's URL.
+
+### Decision
+One build per release. At startup the app reads `<basePath>/config.json` (`src/lib/runtime-config.ts`) and is the viewer when it says `{ "readOnly": true }`. The release ships `{ "readOnly": false }` (`public/config.json`); Plots' fetch script and `deploy-plots.ps1` replace it with `true`. A missing or invalid file means read-only. No URL param, host API method or stored setting changes the mode or the file's address, which is fixed at build time. See `features/read-only-viewer.md`.
+
+### Reason
+It replaces an earlier version of this decision, where the viewer was a second build with `NEXT_PUBLIC_SCXML_READ_ONLY=true` compiled in (`scxml-viewer-<tag>-r.tar.gz`, label `<tag>-r`). The developer wanted one file per release. That version existed because a `?readonly=1` URL param can be removed by anyone; `config.json` is a file only the host's operator controls, so that objection doesn't apply. The actual guarantee is still server-side: Plots exposes no route that writes SCXML.
+
+### Constraints
+- Whoever can change the files Plots serves can switch editing on, which the compiled-in flag prevented. Accepted, because the viewer has nowhere to save to.
+- The fallback protects against a missing or broken file, not against Plots forgetting to replace it: the shipped file says `false`. Plots' script therefore checks the installed `config.json` and fails the build unless it says `true`.
+- A build from before `config.json` ignores the file and stays editable. `build-info.json` carries `runtimeConfig: true` and Plots refuses a release without it.
+- Read-only must not register host commands. LoopControl's Apply sends `getConfigValues()`, which is empty without the side panels, and LoopControl then removes the machine's config overrides. An editor that fell back to read-only would offer exactly that.
+- `isReadOnly()` is only valid after `RuntimeConfigGate` has loaded the file: call it while rendering or in handlers, never at module level.
+
+### Alternatives
+`?readonly=1` URL param (rejected, see Reason). A host API `setReadOnly()` call (same problem: the default would still be editable). A second build (used first, then replaced, see Reason).
+
+### Evidence
+`src/lib/runtime-config.ts`, `src/app/_components/runtime-config-gate.tsx`, `public/config.json`, `.github/workflows/release.yml`, `deploy-plots.ps1`, `next.config.ts` (`basePath`, `build-info.json`).
+
+### Status
+Accepted. Supersedes the separate viewer build.

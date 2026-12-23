@@ -62,6 +62,15 @@ For each tag, GitHub Actions builds the app and creates a GitHub Release with
 pre-release, so the no-parallel build stays as "Latest". Check progress in
 your repo's **Actions** tab (~1 min per build).
 
+Plots uses the same zip as a **read-only viewer**, from `-p` releases only. The
+app reads `config.json` at startup: the zip ships `{ "readOnly": false }`, and
+Plots' build replaces it with `true`. The release notes show the JSON to paste
+into Plots' `scxml-viewer.json` to adopt a release. No-parallel tags can't be
+used there: the read-only code lives on `main` only.
+
+In a `-p` zip the app sits in a `scxml-editor/` folder and only works under that
+path, so serve the unzipped folder and open `/scxml-editor/`.
+
 ## Changelog
 
 The release body includes a "What's New" section, generated automatically by

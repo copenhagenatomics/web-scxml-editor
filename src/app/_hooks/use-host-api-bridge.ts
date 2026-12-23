@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { HistoryManager } from '@/lib/history/history-manager';
 import { annotateLegacyConfTypes, extractUnresolvedChannelRefs } from '@/lib/utils/datamodel-extractor';
 import { EVENT_FALLBACK_VALUE } from '@/lib/utils/common-utils';
+import { isReadOnly } from '@/lib/runtime-config';
 import { validateScxmlContent } from '@/lib/validators/validate-content';
 import { useEditorStore } from '@/stores/editor-store';
 import { usePanelStore } from '@/stores/panel-store';
@@ -30,6 +31,14 @@ export function useHostAPIBridge() {
       showFeedback(message, level);
     }
   }, [showFeedback, showErrors]);
+
+  // The read-only viewer takes no host commands: they act on the document (LoopControl's
+  // Apply saves it). Without the side panels getConfigValues() is empty, and LoopControl
+  // would read that as "remove every config override", so an editor that fell back to
+  // read-only must not offer Apply.
+  const hostRegisterCommand = useCallback<typeof registerCommand>((options) => {
+    if (!isReadOnly()) registerCommand(options);
+  }, [registerCommand]);
 
   const content = useEditorStore(state => state.content);
   const storeChannelMappings = useHostAPIStore(state => state.channelMappings);
@@ -73,7 +82,7 @@ export function useHostAPIBridge() {
       getScxml: () => contentRef.current,
       getConfigValues: () => configValuesRef.current,
       setConfigValues: (values: ConfigOverride[]) => useHostAPIStore.getState().setConfigOverrides(values),
-      registerCommand,
+      registerCommand: hostRegisterCommand,
       showFeedback: hostShowFeedback,
       setChannels: (channels: ChannelInfo[]) => useHostAPIStore.getState().setChannels(channels),
       toggleConfigPanel: () => togglePanel('config'),
@@ -117,7 +126,7 @@ export function useHostAPIBridge() {
       Object.assign(stub, realApi);
       delete stub._q;
       queue.ready.forEach(cb => onReady(cb));
-      queue.commands.forEach(o => registerCommand(o));
+      queue.commands.forEach(o => hostRegisterCommand(o));
       if (queue.channels) useHostAPIStore.getState().setChannels(queue.channels);
       if (queue.channelMappings) useHostAPIStore.getState().setChannelMappings(queue.channelMappings);
       if (queue.events) useHostAPIStore.getState().setEvents(

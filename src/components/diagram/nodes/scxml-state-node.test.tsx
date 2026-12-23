@@ -7,6 +7,7 @@ import {
   ANCHOR_LIMIT_MESSAGE,
   type SCXMLStateNodeData,
 } from './scxml-state-node';
+import { setRuntimeConfig } from '@/lib/runtime-config';
 import { useHostAPIStore } from '@/stores/host-api-store';
 import { MAX_ANCHORS_PER_SIDE } from '@/lib/converters/converter-modules/visual-metadata';
 import {
@@ -187,5 +188,48 @@ describe('SCXMLStateNode — alt-click remove anchor', () => {
     fireEvent.click(handleById(container, 'bottom-1'), { altKey: true });
     expect(onRemoveAnchor).not.toHaveBeenCalled();
     expect(toasts(ANCHOR_IN_USE_MESSAGE)).toHaveLength(1);
+  });
+});
+
+describe('SCXMLStateNode — read-only viewer', () => {
+  afterEach(() => {
+    setRuntimeConfig({ readOnly: false, loadFailed: false });
+  });
+
+  // In the read-only viewer visual-diagram passes no edit callbacks, and
+  // use-hierarchy-navigation no onNavigateInto for a childless state.
+  it('shows no edit controls when no edit callbacks are passed', () => {
+    renderNode('Idle', { label: 'Idle', stateType: 'simple', isInitial: false });
+    expect(screen.queryByTitle('Delete state')).not.toBeInTheDocument();
+    expect(screen.queryByTitle(/Navigate into this state/)).not.toBeInTheDocument();
+    expect(screen.queryByText('+ Add Actions')).not.toBeInTheDocument();
+    expect(screen.getByText('Idle')).not.toHaveAttribute('title');
+  });
+
+  it('still offers drill-down into a state with children', () => {
+    renderNode('Parent', {
+      label: 'Parent',
+      stateType: 'compound',
+      hasChildren: true,
+      onNavigateInto: vi.fn(),
+    });
+    expect(screen.getByTitle('Navigate into this state')).toBeInTheDocument();
+  });
+
+  it('keeps every handle mounted but invisible in the read-only viewer', () => {
+    setRuntimeConfig({ readOnly: true, loadFailed: false });
+    const { container } = renderNode('A', { label: 'A', stateType: 'simple' });
+    const all = container.querySelectorAll('.react-flow__handle');
+    expect(all.length).toBe(8);
+    all.forEach((handle) => {
+      expect(handle).toHaveClass('!opacity-0', '!pointer-events-none', '!w-4', '!h-4');
+    });
+  });
+
+  it('shows the handles in the editor', () => {
+    const { container } = renderNode('A', { label: 'A', stateType: 'simple' });
+    container.querySelectorAll('.react-flow__handle').forEach((handle) => {
+      expect(handle).not.toHaveClass('!opacity-0');
+    });
   });
 });

@@ -1,23 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="ecmascript" initial="red">
-  <state id="red">
+<scxml xmlns="http://www.w3.org/2005/07/scxml" xmlns:viz="http://visual-scxml-editor/metadata" version="1.0" datamodel="ecmascript" initial="red">
+  <state id="red" viz:xywh="80,20,180,80">
+    <transition event="timer" target="green" viz:sourceHandle="bottom" viz:targetHandle="top"/>
     <onentry>
-      <log label="traffic-light" expr="'Entering red light state'" />
+      <assign location="eStopOk" expr="1"/>
     </onentry>
-    <transition event="timer" target="green" />
   </state>
-  
-  <state id="yellow">
+  <state id="yellow" viz:xywh="93,260,160,80">
+    <transition event="vector" type="internal">
+      <assign location="GS01_oxygenSensorGoodReading" expr="GS01_humiditySensorErrorFilter == 1"/>
+    </transition>
+    <transition event="timer" target="red" viz:sourceHandle="right" viz:targetHandle="right"/>
+  </state>
+  <state id="green" viz:xywh="20,140,160,80">
+    <transition event="vector" type="internal">
+      <assign location="PDT01_DiffPress_Filter_kPaG" expr="1"/>
+    </transition>
+    <transition event="timer" target="yellow" viz:sourceHandle="bottom" viz:targetHandle="top"/>
     <onentry>
-      <log label="traffic-light" expr="'Entering yellow light state'" />
+      <assign location="saurabh_newprocessGCMemoryMB" expr="2"/>
     </onentry>
-    <transition event="timer" target="red" />
   </state>
-  
-  <state id="green">
-    <onentry>
-      <log label="traffic-light" expr="'Entering green light state'" />
-    </onentry>
-    <transition event="timer" target="yellow" />
-  </state>
+  <viz:note viz:id="note:demo" viz:xywh="320,20,300,120">DEMO SCXML</viz:note>
 </scxml>

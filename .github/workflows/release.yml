@@ -39,6 +39,9 @@ jobs:
           NEXT_TELEMETRY_DISABLED: 1
           # Version shown in the toolbar (read in next.config.ts), e.g. v0.4.0 or v0.4.0-p.
           NEXT_PUBLIC_APP_VERSION: ${{ steps.version.outputs.VERSION }}
+          # Both hosts (LoopControl and Plots) serve the app under /scxml-editor.
+          # Ignored by a branch whose next.config.ts doesn't read it.
+          SCXML_EDITOR_BASE_PATH: /scxml-editor
           # Baked into this release's static bundle for the LoopControl-embedded
           # deployment target (see DEVELOPER_GUIDE.md's "GitHub Integration"
           # section). The device-flow relay endpoints are relative paths since
@@ -50,9 +53,32 @@ jobs:
           NEXT_PUBLIC_GITHUB_DEVICE_CODE_ENDPOINT: ${{ vars.NEXT_PUBLIC_GITHUB_DEVICE_CODE_ENDPOINT }}
           NEXT_PUBLIC_GITHUB_DEVICE_TOKEN_ENDPOINT: ${{ vars.NEXT_PUBLIC_GITHUB_DEVICE_TOKEN_ENDPOINT }}
 
-      - name: Prepare artifact directory
+      # One archive serves every host: public/config.json ships `readOnly: false`, and
+      # Plots' fetch script replaces it with `true`. -p tags only, because the config.json
+      # code lives on main and release/no-parallel runs this same file without it.
+      - name: Check runtime config support
+        if: endsWith(steps.version.outputs.VERSION, '-p')
         run: |
-          cp -r out release-artifact
+          node -e "
+            const info = require('./out/build-info.json'), config = require('./out/config.json');
+            if (info.runtimeConfig !== true || config.readOnly !== false) {
+              console.error('Not a configurable editor build:', info, config);
+              process.exit(1);
+            }"
+
+      # A build made for /scxml-editor only works from a folder of that name, so it is
+      # packed inside one: unzip, serve the unzipped folder, open /scxml-editor/.
+      - name: Prepare artifact directory
+        id: artifact
+        run: |
+          mkdir release-artifact
+          if grep -q '"/scxml-editor/_next/' out/index.html; then
+            cp -r out release-artifact/scxml-editor
+            echo "OPEN_PATH=/scxml-editor/" >> "$GITHUB_OUTPUT"
+          else
+            cp -r out/. release-artifact/
+            echo "OPEN_PATH=/" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Create start instructions
         run: |
@@ -68,6 +94,8 @@ jobs:
           # Node.js (npx)
           npx serve .
           ```
+
+          Then open http://localhost:3000${{ steps.artifact.outputs.OPEN_PATH }}
 
           Or deploy the folder contents to any static host (Netlify, S3, GitHub Pages, nginx).
           EOF
@@ -101,9 +129,21 @@ jobs:
           unzip scxml-editor-${{ steps.version.outputs.VERSION }}.zip
           python3 -m http.server 3000
           ```
-          Or deploy the folder to any static host (Netlify, S3, GitHub Pages, nginx).
+          Then open http://localhost:3000${{ steps.artifact.outputs.OPEN_PATH }}, or deploy the folder to any static host (Netlify, S3, GitHub Pages, nginx).
 
           EOF
+          if [[ "${{ steps.version.outputs.VERSION }}" == *-p ]]; then
+            cat >> release-notes.md << 'EOF'
+          ### Use in Plots
+
+          Plots shows this same build read-only. To use it, pin it in Plots' `scxml-viewer.json`:
+
+          ```json
+          { "version": "${{ steps.version.outputs.VERSION }}", "sha256": "${{ steps.checksum.outputs.SHA256 }}" }
+          ```
+
+          EOF
+          fi
           cat changelog.md >> release-notes.md
 
       - name: Create GitHub Release

@@ -53,6 +53,9 @@ export const XMLEditor = forwardRef<XMLEditorRef, XMLEditorProps>(
       import('monaco-editor').editor.IStandaloneCodeEditor | null
     >(null);
     const containerRef = useRef<HTMLDivElement | null>(null);
+    // Read by the paste handler, which is bound once at mount.
+    const readOnlyRef = useRef(readOnly);
+    readOnlyRef.current = readOnly;
 
     const [monacoReady, setMonacoReady] = useState(false);
 
@@ -147,6 +150,8 @@ export const XMLEditor = forwardRef<XMLEditorRef, XMLEditorProps>(
       // Preventing Monaco's default handling and applying the normalized text ourselves,
       // once, keeps it to a single undo step either way.
       const handleNativePaste = (event: ClipboardEvent) => {
+        // executeEdits below is not blocked by Monaco's readOnly option, so check it here.
+        if (readOnlyRef.current) return;
         const model = editor.getModel();
         const selection = editor.getSelection();
         if (!model || !selection) return;

@@ -5,6 +5,7 @@ import { TwoTabLayout, type TabType } from '@/components/layout';
 import { ErrorBoundary, UndoRedoControls } from '@/components/ui';
 import { ValidationStatusBadge } from '@/components/ui/validation-status-badge';
 import { HistoryManager } from '@/lib/history/history-manager';
+import { getRuntimeConfig, isReadOnly } from '@/lib/runtime-config';
 import { hasVisualMetadata } from '@/lib/utils';
 import { useEditorStore } from '@/stores/editor-store';
 import { useHostAPIStore } from '@/stores/host-api-store';
@@ -16,8 +17,10 @@ import { useShallow } from 'zustand/react/shallow';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { CodeEditorPane } from './_components/code-editor-pane';
 import { CommandConfirmationOverlay } from './_components/command-confirmation-overlay';
+import { ConfigErrorBanner } from './_components/config-error-banner';
 import { DraftRestoreBanner } from './_components/draft-restore-banner';
 import { PdfExportOverlay } from './_components/pdf-export-overlay';
+import { RuntimeConfigGate } from './_components/runtime-config-gate';
 import { TreeViewPane } from './_components/tree-view-pane';
 import { VisualEditorPane, type DiagramChangeType } from './_components/visual-editor-pane';
 import { WelcomeScreen } from './_components/welcome-screen';
@@ -31,6 +34,19 @@ import { useInitialLoad } from './_hooks/use-initial-load';
 import { useMoreMenu } from './_hooks/use-more-menu';
 
 export default function Home() {
+  return (
+    <RuntimeConfigGate>
+      <ScxmlApp />
+    </RuntimeConfigGate>
+  );
+}
+
+/**
+ * The app itself. When config.json says read-only (see src/lib/runtime-config.ts), it
+ * drops every edit entry point below and refuses any content change that isn't the
+ * diagram's own first layout.
+ */
+function ScxmlApp() {
   // --- Store subscriptions ---
   const { content, errors, fileInfo, isDirty, setContent } = useEditorStore();
   const { activePanel, setActivePanel } = usePanelStore();
@@ -55,7 +71,7 @@ export default function Home() {
   const { isMoreMenuOpen, setIsMoreMenuOpen, moreMenuRef } = useMoreMenu();
   // Before useHostAPIBridge: it must already be subscribed when the host calls loadScxml.
   const { draftBanner, restoreDraft, discardDraft, discardRestoredChanges, dismissRestoredNotice } =
-    useDraftAutosave();
+    useDraftAutosave({ enabled: !isReadOnly() });
   const draftBannerElement = (
     <DraftRestoreBanner
       state={draftBanner}
@@ -65,6 +81,7 @@ export default function Home() {
       onDismissRestored={dismissRestoredNotice}
     />
   );
+  const configErrorElement = getRuntimeConfig().loadFailed && <ConfigErrorBanner />;
   const { handleEntriesChange } = useHostAPIBridge();
   useContentValidation();
 
@@ -105,6 +122,7 @@ export default function Home() {
   // --- Handlers ---
   const handleContentChange = useCallback(
     (newContent: string) => {
+      if (isReadOnly()) return;
       // Update immediately, un-normalized, so live preview/validation keep
       // up with every keystroke without rewriting the buffer under the
       // user's cursor. The auto-<parallel>-wrap normalization only commits
@@ -124,6 +142,10 @@ export default function Home() {
 
   const handleSCXMLChangeFromDiagram = useCallback(
     (newContent: string, changeType?: DiagramChangeType) => {
+      // The viewer still lets the diagram write back its automatic first layout
+      // (viz:xywh): rendering depends on it, and it is no user edit (it becomes the
+      // clean baseline below). Every other diagram change is refused.
+      if (isReadOnly() && changeType !== 'layout-init') return;
       const wasClean = !useEditorStore.getState().isDirty;
       setContent(newContent);
       // The diagram's automatic first layout (adding viz:xywh to a document that
@@ -198,15 +220,20 @@ export default function Home() {
   const renderActions = useCallback(
     (activeTab: TabType, setActiveTab: (tab: TabType) => void) => (
       <>
-        <input
-          ref={fileInputRef}
-          type='file'
-          accept='.scxml,.xml'
-          onChange={handleFileInputChange}
-          className='hidden'
-        />
+        {!isReadOnly() && (
+          <>
+            <input
+              ref={fileInputRef}
+              type='file'
+              accept='.scxml,.xml'
+              onChange={handleFileInputChange}
+              className='hidden'
+            />
 
-        <UndoRedoControls onUndo={handleHistoryRestore} onRedo={handleHistoryRestore} />
+            {/* Also owns the Ctrl+Z / Ctrl+Y listeners, so they go with it. */}
+            <UndoRedoControls onUndo={handleHistoryRestore} onRedo={handleHistoryRestore} />
+          </>
+        )}
 
         <ValidationStatusBadge
           errorCount={totalErrors}
@@ -219,13 +246,15 @@ export default function Home() {
           }}
         />
 
-        <button
-          onClick={() => setActivePanel(activePanel === 'github' ? null : 'github')}
-          title='GitHub'
-          className='p-2 rounded-md text-muted hover:bg-muted hover:text-default transition-colors'
-        >
-          <Github className='h-4 w-4' />
-        </button>
+        {!isReadOnly() && (
+          <button
+            onClick={() => setActivePanel(activePanel === 'github' ? null : 'github')}
+            title='GitHub'
+            className='p-2 rounded-md text-muted hover:bg-muted hover:text-default transition-colors'
+          >
+            <Github className='h-4 w-4' />
+          </button>
+        )}
 
         <div className='h-6 w-px bg-[var(--ui-border)]' />
 
@@ -240,13 +269,15 @@ export default function Home() {
 
           {isMoreMenuOpen && (
             <div className='absolute right-0 top-full mt-1 w-48 bg-elevated border border-default rounded-lg shadow-lg z-50 py-1'>
-              <button
-                onClick={() => { handleNewFileUpload(); setIsMoreMenuOpen(false); }}
-                className='w-full flex items-center gap-3 px-4 py-2 text-sm text-default hover:bg-muted transition-colors'
-              >
-                <UploadIcon className='h-4 w-4 text-muted' />
-                Upload
-              </button>
+              {!isReadOnly() && (
+                <button
+                  onClick={() => { handleNewFileUpload(); setIsMoreMenuOpen(false); }}
+                  className='w-full flex items-center gap-3 px-4 py-2 text-sm text-default hover:bg-muted transition-colors'
+                >
+                  <UploadIcon className='h-4 w-4 text-muted' />
+                  Upload
+                </button>
+              )}
               <button
                 onClick={() => { handleDownloadClean(); setIsMoreMenuOpen(false); }}
                 className='w-full flex items-center gap-3 px-4 py-2 text-sm text-default hover:bg-muted transition-colors'
@@ -308,16 +339,25 @@ export default function Home() {
             <div className='h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin' />
           </div>
         ) : !content ? (
-          <>
-            {draftBannerElement}
-            <WelcomeScreen
-              onFileLoad={handleFileLoad}
-              onFileError={handleFileError}
-              onCreateNew={handleCreateNewDocument}
-            />
-          </>
+          isReadOnly() ? (
+            // The viewer only ever shows what its host pushes: no upload / create-new.
+            <div className='h-screen flex flex-col bg-base text-sm text-muted'>
+              {configErrorElement}
+              <div className='flex-1 flex items-center justify-center'>No SCXML loaded</div>
+            </div>
+          ) : (
+            <>
+              {draftBannerElement}
+              <WelcomeScreen
+                onFileLoad={handleFileLoad}
+                onFileError={handleFileError}
+                onCreateNew={handleCreateNewDocument}
+              />
+            </>
+          )
         ) : (
           <div className='h-screen flex flex-col'>
+            {configErrorElement}
             {draftBannerElement}
             <div className='flex-1 min-h-0 relative'>
               <TwoTabLayout
@@ -326,7 +366,7 @@ export default function Home() {
                     editorRef={editorRef}
                     onContentChange={handleContentChange}
                     onErrorClick={handleErrorClick}
-                    onApplyValidationFix={handleApplyValidationFix}
+                    onApplyValidationFix={isReadOnly() ? undefined : handleApplyValidationFix}
                     validationPanelTab={validationPanelTab}
                     onValidationTabChange={setValidationPanelTab}
                     onValidationClose={handleValidationClose}
@@ -354,7 +394,7 @@ export default function Home() {
                 validationPanelTab={validationPanelTab}
                 onValidationTabChange={setValidationPanelTab}
                 onValidationClose={handleValidationClose}
-                onApplyValidationFix={handleApplyValidationFix}
+                onApplyValidationFix={isReadOnly() ? undefined : handleApplyValidationFix}
                 onNavigateToLine={(line, column) => {
                   pendingNavigateRef.current = { line, column };
                 }}

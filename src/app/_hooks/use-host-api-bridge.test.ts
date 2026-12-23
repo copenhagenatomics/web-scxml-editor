@@ -3,6 +3,7 @@ import { renderHook, act, cleanup } from '@testing-library/react';
 import { useHostAPIBridge } from './use-host-api-bridge';
 import { useHostAPIStore } from '@/stores/host-api-store';
 import { PRE_READY_STUB_SCRIPT } from '@/lib/host-api/pre-ready-stub';
+import { setRuntimeConfig } from '@/lib/runtime-config';
 import { useEditorStore } from '@/stores/editor-store';
 
 // Installs the actual production pre-ready stub (the same script layout.tsx embeds via
@@ -278,5 +279,41 @@ describe('useHostAPIBridge loadScxml', () => {
   it('the pre-ready stub answers getValidationErrors with an empty list instead of throwing', () => {
     installRealPreReadyStub();
     expect(window.ScxmlEditorAPI.getValidationErrors()).toEqual([]);
+  });
+});
+
+describe('useHostAPIBridge host commands', () => {
+  const apply = { id: 'lc-apply', label: 'Apply', order: 2, run: () => {} };
+
+  beforeEach(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    delete (window as any).ScxmlEditorAPI;
+  });
+
+  afterEach(() => {
+    cleanup();
+    setRuntimeConfig({ readOnly: false, loadFailed: false });
+    useHostAPIStore.setState(initialHostAPIState, true);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    delete (window as any).ScxmlEditorAPI;
+  });
+
+  function registerBeforeAndAfterMount() {
+    installRealPreReadyStub();
+    window.ScxmlEditorAPI.registerCommand(apply);
+    renderHook(() => useHostAPIBridge());
+    act(() => window.ScxmlEditorAPI.registerCommand({ ...apply, id: 'lc-config' }));
+    return useHostAPIStore.getState().commands.map((c) => c.id);
+  }
+
+  it('are registered in the editor, queued or not', () => {
+    expect(registerBeforeAndAfterMount()).toEqual(['lc-apply', 'lc-config']);
+  });
+
+  // LoopControl's Apply with the viewer's empty getConfigValues() would drop the
+  // machine's config overrides.
+  it('are refused in the read-only viewer, queued or not', () => {
+    setRuntimeConfig({ readOnly: true, loadFailed: true });
+    expect(registerBeforeAndAfterMount()).toEqual([]);
   });
 });

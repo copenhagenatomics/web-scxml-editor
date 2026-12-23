@@ -46,8 +46,12 @@ export type DraftBannerState =
  *
  * Must be called before useHostAPIBridge: the host may call loadScxml synchronously
  * from inside the bridge's mount effect, and this hook's subscription has to exist by then.
+ *
+ * `enabled: false` (the read-only viewer) makes it inert: no storage reads or
+ * writes, no banner, no leave-page prompt. The viewer has no edits to keep, and it
+ * runs on its host's origin, where a draft slot would be shared with nothing.
  */
-export function useDraftAutosave() {
+export function useDraftAutosave({ enabled = true }: { enabled?: boolean } = {}) {
   const historyManager = useMemo(() => HistoryManager.getInstance(), []);
   const [pendingDraft, setPendingDraftState] = useState<PendingDraft | null>(null);
   const [restoredAt, setRestoredAt] = useState<number | null>(null);
@@ -133,6 +137,8 @@ export function useDraftAutosave() {
   }, [applyDraft, setPending]);
 
   useEffect(() => {
+    // modeRef stays null, which also turns saveNow/evaluate and the banner actions into no-ops.
+    if (!enabled) return;
     // Checked here, never during render (static export — see use-initial-load.ts).
     modeRef.current = window.self !== window.top ? 'embedded' : 'standalone';
     evaluate();
@@ -173,7 +179,7 @@ export function useDraftAutosave() {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       saveNow();
     };
-  }, [evaluate, saveNow, scheduleSave]);
+  }, [enabled, evaluate, saveNow, scheduleSave]);
 
   /** Restore an offered draft (different version loaded, or nothing loaded yet). */
   const restoreDraft = useCallback(() => {
