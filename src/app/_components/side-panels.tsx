@@ -2,6 +2,7 @@
 
 import { useCallback } from 'react';
 import { ChannelMappingPanel, ConfigPanel, EventsPanel, GithubPanel } from '@/components/ui';
+import { isReadOnly } from '@/lib/runtime-config';
 import { deleteConfigField, getConfigFieldUsage, updateConfigFieldExpr, updateConfigFieldType } from '@/lib/utils/datamodel-extractor';
 import { useEditorStore } from '@/stores/editor-store';
 import { useHostAPIStore } from '@/stores/host-api-store';
@@ -18,6 +19,12 @@ export function SidePanels({ onEntriesChange, onContentChange }: SidePanelsProps
   const content = useEditorStore(state => state.content);
   const showFeedback = useHostAPIStore(state => state.showFeedback);
   const handleClose = useCallback(() => setActivePanel(null), [setActivePanel]);
+
+  // Config / channel mapping / events / GitHub all edit the document, so the
+  // read-only viewer never shows them, whichever tab renders this. Checked
+  // here rather than by each caller so a new tab can't forget it. After the
+  // hooks above, which must run on every render.
+  if (isReadOnly()) return null;
 
   return (
     <>
