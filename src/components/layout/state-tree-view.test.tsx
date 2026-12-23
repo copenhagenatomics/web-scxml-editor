@@ -20,7 +20,7 @@ describe('StateTreeView', () => {
   it('shows the machine name, every state expanded, and Initial badges', () => {
     render(<StateTreeView scxmlContent={DOC} />);
     expect(screen.getByText('Furnace')).toBeTruthy();
-    expect(screen.getByText('4 states')).toBeTruthy();
+    expect(screen.getByText('4 states · 2 levels')).toBeTruthy();
     expect(within(row('Idle')).getByText('Initial')).toBeTruthy();
     expect(within(row('Heating')).getByText('Initial')).toBeTruthy();
     expect(within(row('Cooling')).queryByText('Initial')).toBeNull();

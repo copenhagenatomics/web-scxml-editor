@@ -7,7 +7,7 @@ Show the whole state hierarchy at once, like a file explorer, because the diagra
 ## User behavior
 
 - Third toolbar view button (`FolderTree` icon, tooltip "State Tree"), between Visual Diagram and Code Editor. It replaces the main view like the other two; it is not a side panel.
-- Header: "State hierarchy", the number of states, an icon key (`IconLegend`: folder = Compound state, P = Parallel state, R = Region of a parallel state, S = State, F = Final state; user request 2026-12-22), and Expand all / Collapse all buttons. The key reuses the row tiles with `decorative`, which leaves them unlabelled (`aria-hidden`), so `getByLabelText('State')` and similar queries still only match tree rows.
+- Header: "State hierarchy", the number of states and levels ("17 states · 3 levels"; `countLevels` in `state-tree.ts`, user request 2026-12-23), an icon key (`IconLegend`: folder = Compound state, P = Parallel state, R = Region of a parallel state, S = State, F = Final state; user request 2026-12-22), and Expand all / Collapse all buttons. The key reuses the row tiles with `decorative`, which leaves them unlabelled (`aria-hidden`), so `getByLabelText('State')` and similar queries still only match tree rows.
 - Top row: Home icon plus the `<scxml name>` (or "Root" if no name is set).
 - Row icons (`NodeIcon` / `LetterTile` in `state-tree-view.tsx`):
   - Ordinary compound states are folders (Folder/FolderOpen icon).
@@ -44,6 +44,8 @@ Initial status comes from `isMarkedInitial` (the same rule the State Actions Ini
 ## Not changed
 
 - The Host API has no way to switch tabs (`setActiveTab` was removed on 2026-12-22). The editor always opens on the Visual tab.
+
+Levels are counted the same way as the Visual diagram's breadcrumb badge (Layers icon + number, `currentPath.length + 1` in `two-tab-layout.tsx`): the top-level view is level 1, and each state you navigate into adds one. Parallel regions add **no** level, because the diagram draws them as columns on the parallel's level. So the header total is the deepest level the breadcrumb badge can reach that still has states in it. The user asked for this on 2026-12-23 ("same as this count"), replacing an earlier version that counted regions as levels to match the tree's indentation. With the user's furnace machine that version gave 4 levels where the diagram gives 3. Don't switch it back.
 
 ## Tests
 

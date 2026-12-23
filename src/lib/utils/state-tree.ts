@@ -64,6 +64,20 @@ export function buildStateTree(scxmlDoc: SCXMLDocument): StateTreeNode[] {
   return build(scxmlDoc.scxml, 'root');
 }
 
+/**
+ * How many levels the Visual diagram has, counted like its breadcrumb badge:
+ * the top-level view (Home) is level 1 and each state you navigate into adds
+ * one. A parallel region adds no level, because the diagram draws regions as
+ * columns inside the parallel's level, not as a level you navigate into.
+ * 0 for no states.
+ */
+export function countLevels(nodes: StateTreeNode[]): number {
+  return nodes.reduce(
+    (max, n) => Math.max(max, (n.isRegion ? 0 : 1) + countLevels(n.children)),
+    0
+  );
+}
+
 /** Ids of every node in the tree that has children (the expandable "folders"). */
 export function collectFolderIds(nodes: StateTreeNode[]): string[] {
   const ids: string[] = [];

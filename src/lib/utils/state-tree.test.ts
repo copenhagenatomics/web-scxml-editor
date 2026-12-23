@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { SCXMLParser } from '@/lib/parsers/scxml-parser';
-import { buildStateTree, collectFolderIds, type StateTreeNode } from './state-tree';
+import { buildStateTree, collectFolderIds, countLevels, type StateTreeNode } from './state-tree';
 
 function treeOf(xml: string): StateTreeNode[] {
   const result = new SCXMLParser().parse(xml);
@@ -164,5 +164,56 @@ describe('collectFolderIds', () => {
         <state id="D"/>
       </scxml>`);
     expect(collectFolderIds(tree)).toEqual(['A', 'B']);
+  });
+});
+
+describe('countLevels', () => {
+  it('returns the deepest branch, top-level states being level 1', () => {
+    const tree = treeOf(`
+      <scxml ${NS}>
+        <state id="A"><state id="B"><state id="C"/></state></state>
+        <state id="D"/>
+      </scxml>`);
+    expect(countLevels(tree)).toBe(3);
+  });
+
+  it('does not count parallel regions, matching the diagram breadcrumb', () => {
+    // The user's machine: init > heating (P) > temp (R) > t1. The diagram shows
+    // temp/monitor as columns on heating's level, so the deepest level is 3.
+    const tree = treeOf(`
+      <scxml ${NS} initial="init">
+        <state id="init" initial="idle">
+          <state id="idle"/>
+          <parallel id="heating">
+            <state id="temp" initial="t1"><state id="t1"/><final id="final_2"/></state>
+            <state id="monitor" initial="m1"><state id="m1"/></state>
+          </parallel>
+        </state>
+      </scxml>`);
+    expect(countLevels(tree)).toBe(3);
+  });
+
+  it('counts a compound state inside a region as a further level', () => {
+    const tree = treeOf(`
+      <scxml ${NS} initial="P">
+        <parallel id="P">
+          <state id="R1" initial="a"><state id="a" initial="a1"><state id="a1"/></state></state>
+        </parallel>
+      </scxml>`);
+    expect(countLevels(tree)).toBe(3); // P > (R1) a > a1
+  });
+
+  it('does not count the regions of a hidden root parallel', () => {
+    const tree = treeOf(`
+      <scxml ${NS}>
+        <parallel id="__root_parallel">
+          <state id="A_region" initial="A"><state id="A"/></state>
+        </parallel>
+      </scxml>`);
+    expect(countLevels(tree)).toBe(1);
+  });
+
+  it('is 0 for a document with no states', () => {
+    expect(countLevels(treeOf(`<scxml ${NS}></scxml>`))).toBe(0);
   });
 });
