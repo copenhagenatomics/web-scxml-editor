@@ -11,7 +11,7 @@ import {
   Home,
 } from "lucide-react";
 import { SCXMLParser } from "@/lib/parsers/scxml-parser";
-import { buildStateTree, collectFolderIds, type StateTreeNode } from "@/lib/utils/state-tree";
+import { buildStateTree, collectFolderIds, countLevels, type StateTreeNode } from "@/lib/utils/state-tree";
 import { Badge } from "@/components/ui/primitives";
 
 interface StateTreeViewProps {
@@ -19,7 +19,7 @@ interface StateTreeViewProps {
 }
 
 type TreeResult =
-  | { ok: true; machineName: string; nodes: StateTreeNode[]; stateCount: number }
+  | { ok: true; machineName: string; nodes: StateTreeNode[]; stateCount: number; levelCount: number }
   | { ok: false };
 
 function countNodes(nodes: StateTreeNode[]): number {
@@ -46,6 +46,7 @@ export function StateTreeView({ scxmlContent }: StateTreeViewProps) {
       machineName: typeof name === "string" && name.trim() ? name : "Root",
       nodes,
       stateCount: countNodes(nodes),
+      levelCount: countLevels(nodes),
     };
   }, [parser, scxmlContent]);
 
@@ -74,6 +75,12 @@ export function StateTreeView({ scxmlContent }: StateTreeViewProps) {
         {tree.ok && (
           <span className='text-xs text-dimmed tabular-nums'>
             {tree.stateCount} {tree.stateCount === 1 ? "state" : "states"}
+            {tree.levelCount > 0 && (
+              <>
+                {" · "}
+                {tree.levelCount} {tree.levelCount === 1 ? "level" : "levels"}
+              </>
+            )}
           </span>
         )}
         <div className='flex-1' />
