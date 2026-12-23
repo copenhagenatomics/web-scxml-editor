@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { StateTreeView } from './state-tree-view';
 
@@ -87,6 +87,60 @@ describe('StateTreeView', () => {
     // An empty region is still R, not S.
     expect(row('R2').querySelector('[aria-label^="Parallel region"]')?.textContent).toBe('R');
     expect(within(row('Outer')).getAllByTitle('Compound state').length).toBeGreaterThan(0);
+  });
+
+  it('double-clicking a leaf asks to open that state in the diagram', () => {
+    const onOpenState = vi.fn();
+    render(<StateTreeView scxmlContent={DOC} onOpenState={onOpenState} />);
+    fireEvent.doubleClick(screen.getByText('Heating'));
+    expect(onOpenState).toHaveBeenCalledWith({ stateId: 'Heating' });
+  });
+
+  it('double-clicking a folder opens it and leaves it expanded', () => {
+    const onOpenState = vi.fn();
+    render(<StateTreeView scxmlContent={DOC} onOpenState={onOpenState} />);
+    // A real double-click is click, click, dblclick: the two clicks toggle twice.
+    const name = screen.getByText('Running');
+    fireEvent.click(name);
+    fireEvent.click(name);
+    fireEvent.doubleClick(name);
+    expect(onOpenState).toHaveBeenCalledWith({ stateId: 'Running' });
+    expect(row('Running').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('double-clicking a region falls back to opening its parallel', () => {
+    const onOpenState = vi.fn();
+    render(
+      <StateTreeView
+        onOpenState={onOpenState}
+        scxmlContent={`<scxml ${NS} initial="Par">
+          <parallel id="Par">
+            <state id="R1" initial="a"><state id="a"/></state>
+            <state id="R2"/>
+          </parallel>
+        </scxml>`}
+      />
+    );
+    fireEvent.doubleClick(screen.getByText('R1'));
+    expect(onOpenState).toHaveBeenLastCalledWith({ stateId: 'R1', fallbackEnterStateId: 'Par' });
+    fireEvent.doubleClick(screen.getByText('a'));
+    expect(onOpenState).toHaveBeenLastCalledWith({ stateId: 'a' });
+  });
+
+  it('regions of a hidden root parallel fall back to the top level', () => {
+    const onOpenState = vi.fn();
+    render(
+      <StateTreeView
+        onOpenState={onOpenState}
+        scxmlContent={`<scxml ${NS}>
+          <parallel id="__root_parallel">
+            <state id="A_region" initial="A"><state id="A"/></state>
+          </parallel>
+        </scxml>`}
+      />
+    );
+    fireEvent.doubleClick(screen.getByText('A_region'));
+    expect(onOpenState).toHaveBeenCalledWith({ stateId: 'A_region', fallbackEnterStateId: null });
   });
 
   it('shows an icon key in the header', () => {

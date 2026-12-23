@@ -45,9 +45,11 @@ interface EditorStore extends EditorState {
   // index panel's hover tooltip (HIERARCHY_ROOT_KEY for top-level).
   initialChildByParent: Map<string, InitialChildInfo[]>;
   // Cross-component request to navigate the diagram to and highlight a
-  // specific state (e.g. from clicking a validation error while on the
-  // Visual tab). Consumed and cleared by VisualDiagram.
-  focusTarget: { stateId: string; targetStateId?: string } | null;
+  // specific state (e.g. from clicking a validation error, or double-clicking
+  // a row in the State Tree). Consumed and cleared by VisualDiagram, which
+  // waits for its first parse if it was only just mounted. TwoTabLayout
+  // switches to the Visual tab whenever one is set.
+  focusTarget: FocusTarget | null;
 
   // Actions
   setContent: (content: string, options?: { immediate?: boolean }) => void;
@@ -66,7 +68,18 @@ interface EditorStore extends EditorState {
   navigateToRoot: () => void;
   setVisibleNodes: (nodes: Set<string>) => void;
   setInitialChildByParent: (map: Map<string, InitialChildInfo[]>) => void;
-  setFocusTarget: (target: { stateId: string; targetStateId?: string } | null) => void;
+  setFocusTarget: (target: FocusTarget | null) => void;
+}
+
+export interface FocusTarget {
+  stateId: string;
+  targetStateId?: string;
+  /**
+   * What to show when `stateId` has no diagram node. That happens for a parallel
+   * region, which the diagram draws as a column rather than a node: the diagram
+   * opens this state instead (its parallel), or the top level if null.
+   */
+  fallbackEnterStateId?: string | null;
 }
 
 const initialState: EditorState = {

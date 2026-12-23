@@ -16,10 +16,14 @@ Show the whole state hierarchy at once, like a file explorer, because the diagra
   - Letters for leaf states were the user's request (2026-12), after a hollow circle "looked like a radio button" and a file icon was tried in between. The `F` replaces the diagram's `◉` marker here, so final states aren't marked twice. Initial states get a green "Initial" badge (shared `Badge`, `status='success'`).
 - In each folder the Initial state(s) are listed first (user request, 2026-12). Everything else, including several Initial states among themselves, keeps document order (a stable sort in `buildStateTree`).
 - Everything starts expanded. Clicking **anywhere on a folder's row** (chevron, icon, name or empty space) expands or collapses it, like a file explorer (user request, 2026-12; it used to be the chevron only). Folder rows are focusable, and Enter or Space toggles them. Collapsed folders are stored by state id, so they stay collapsed across edits while the component stays mounted.
-- **Read-only, and clicking a leaf state does nothing**: the user decided this (2026-12) "for now". There is no selection, navigation or editing.
+- **Read-only.** A single click on a leaf does nothing, and there's no selection or editing.
+- **Double-clicking any row jumps to that state in the Visual diagram** (user request, 2026-12-23). This replaces the earlier "clicking does nothing for now" decision. The tree sets `useEditorStore.focusTarget` (project rule 5.3: no second navigation mechanism). `TwoTabLayout` switches to the Visual tab whenever `focusTarget` is set. The diagram drills down to the state's level and highlights it, the same as a validation-error click.
+  - A parallel region has no diagram node: its contents are registered as the parallel's own children and drawn in a column (`state-registry.ts`). So for a region the tree sends `fallbackEnterStateId` = its parallel's id, and the diagram opens that parallel to show the region columns. The regions of the hidden `__root_parallel` send `null`, which means the top level. An empty region *is* a node, so it resolves and gets highlighted normally (`focusTargetFor` in `state-tree-view.tsx`).
+  - On a folder, the double-click's two single clicks toggle it twice, so the folder ends up as it was.
+  - A double-click on a compound state highlights it on its parent's level. It doesn't open it, which matches validation focus. Double-click it in the diagram to go inside.
 - The scroll area uses the shared `scrollbar-thin` utility (`globals.css`), so the scrollbar follows the light/dark theme instead of the browser's default grey bar (user request, 2026-12).
 - If the SCXML can't be parsed, a message tells the user to fix the errors in the Code Editor.
-- Validation panel on this tab: clicking an error that has a line/column switches to the Code tab and jumps there. State-only errors are not clickable here (`supportsStateHighlight={false}`), because `visual-diagram.tsx`'s `focusTarget` effect clears the target if the diagram has no nodes yet, which is the case on a fresh mount.
+- Validation panel on this tab: it uses the same handler as the Visual tab. Clicking a state error switches to the diagram and highlights the state; an error that has only a line/column opens the Code tab at that line. This used to be impossible, because the diagram's `focusTarget` effect dropped the request on a fresh mount, before its async parse had produced nodes. Since 2026-12-23 the effect waits for `hasParsedOnceRef` and re-runs when `parsedData.nodes` changes.
 - The side panels (GitHub, Config, …) open over the tree the same way they open over the diagram (`TreeViewPane` reuses `SidePanels`).
 
 ## What the tree contains (scope decision)
@@ -49,7 +53,7 @@ Levels are counted the same way as the Visual diagram's breadcrumb badge (Layers
 
 ## Tests
 
-`src/lib/utils/state-tree.test.ts` (nesting, both initial forms, regions shown as folders under a user `<parallel>` and under a hidden `__root_parallel`, finals kept inside their region (the user-reported document), history excluded), `src/components/layout/state-tree-view.test.tsx` (badges, whole-row click and Enter/Space toggle, collapse/expand all, a leaf click does nothing, header icon key, parse-error message).
+`src/lib/utils/state-tree.test.ts` (nesting, both initial forms, regions shown as folders under a user `<parallel>` and under a hidden `__root_parallel`, finals kept inside their region (the user-reported document), history excluded), `src/components/layout/state-tree-view.test.tsx` (badges, whole-row click and Enter/Space toggle, collapse/expand all, a single leaf click does nothing, double-click → `onOpenState` for a leaf, a folder (left expanded), a region (fallback to its parallel) and a root-parallel region (fallback `null`), header icon key, parse-error message).
 
 ## Related features
 

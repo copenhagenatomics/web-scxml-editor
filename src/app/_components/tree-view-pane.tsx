@@ -12,10 +12,13 @@ export interface TreeViewPaneProps {
 
 export function TreeViewPane({ onEntriesChange, onContentChange }: TreeViewPaneProps) {
   const content = useEditorStore(state => state.content);
+  // TwoTabLayout switches to the Visual tab when a focus target is set, and
+  // the diagram then navigates to and highlights the state.
+  const setFocusTarget = useEditorStore(state => state.setFocusTarget);
 
   return (
     <div className='h-full relative'>
-      <StateTreeView scxmlContent={content} />
+      <StateTreeView scxmlContent={content} onOpenState={setFocusTarget} />
       {/* Same overlay as the Visual tab, so the toolbar's panels (GitHub, etc.) still open here. */}
       <div className='absolute right-0 top-0 h-full flex pointer-events-none z-20'>
         <div className='pointer-events-auto h-full flex'>
