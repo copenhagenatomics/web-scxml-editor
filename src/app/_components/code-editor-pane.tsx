@@ -69,10 +69,8 @@ export function CodeEditorPane({
           onDismissHostError={dismissHostError}
           onClearHostErrors={clearHostErrors}
         />
-        {/* Config / channel mapping / events / GitHub all edit the document. */}
-        {!isReadOnly() && (
-          <SidePanels onEntriesChange={onEntriesChange} onContentChange={onContentChange} />
-        )}
+        {/* Hidden in the read-only viewer by SidePanels itself. */}
+        <SidePanels onEntriesChange={onEntriesChange} onContentChange={onContentChange} />
       </div>
     </div>
   );

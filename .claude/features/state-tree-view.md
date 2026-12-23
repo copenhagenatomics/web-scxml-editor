@@ -24,7 +24,7 @@ Show the whole state hierarchy at once, like a file explorer, because the diagra
 - The scroll area uses the shared `scrollbar-thin` utility (`globals.css`), so the scrollbar follows the light/dark theme instead of the browser's default grey bar (user request, 2026-12).
 - If the SCXML can't be parsed, a message tells the user to fix the errors in the Code Editor.
 - Validation panel on this tab: it uses the same handler as the Visual tab. Clicking a state error switches to the diagram and highlights the state; an error that has only a line/column opens the Code tab at that line. This used to be impossible, because the diagram's `focusTarget` effect dropped the request on a fresh mount, before its async parse had produced nodes. Since 2026-12-23 the effect waits for `hasParsedOnceRef` and re-runs when `parsedData.nodes` changes.
-- The side panels (GitHub, Config, …) open over the tree the same way they open over the diagram (`TreeViewPane` reuses `SidePanels`).
+- The side panels (GitHub, Config, …) open over the tree the same way they open over the diagram (`TreeViewPane` reuses `SidePanels`). In the read-only viewer they don't open: `SidePanels` hides itself there.
 
 ## What the tree contains (scope decision)
 

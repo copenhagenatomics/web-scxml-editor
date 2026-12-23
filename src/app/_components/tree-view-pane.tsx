@@ -19,7 +19,8 @@ export function TreeViewPane({ onEntriesChange, onContentChange }: TreeViewPaneP
   return (
     <div className='h-full relative'>
       <StateTreeView scxmlContent={content} onOpenState={setFocusTarget} />
-      {/* Same overlay as the Visual tab, so the toolbar's panels (GitHub, etc.) still open here. */}
+      {/* Same overlay as the Visual tab, so the toolbar's panels (GitHub, etc.) still open here.
+          Hidden in the read-only viewer by SidePanels itself. */}
       <div className='absolute right-0 top-0 h-full flex pointer-events-none z-20'>
         <div className='pointer-events-auto h-full flex'>
           <SidePanels onEntriesChange={onEntriesChange} onContentChange={onContentChange} />
